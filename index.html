@@ -47,7 +47,7 @@ header p{margin:4px 0 0;color:var(--mute)}
 <div class="wrap">
 <header>
 <div><h1>Planificador de gemas</h1><p>Elige tus 8 gemas principales y las gemas que tienes para incrustar.</p></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bExport">Exportar JSON</button><button id="bImport">Importar</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><div class="tabs" role="group" aria-label="Idioma de los nombres de gemas"><button id="lES" aria-pressed="true" title="Nombres en español">ES</button><button id="lEN" aria-pressed="false" title="Names in English">EN</button></div><button id="bExport">Exportar JSON</button><button id="bImport">Importar</button></div>
 </header>
 </div>
 <div class="bar"><div class="wrap stats" id="stats"></div></div>
@@ -121,12 +121,13 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 .gem .nm{flex:1;line-height:1.2}
 .gem.on{border-color:var(--ember)}
 .gem small{display:block;color:var(--mute);font-size:13px}
+small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .gem button{min-height:40px;padding:0 12px}
 .ico{flex:none}
 </style>
 <div class="wrap sec">
 <div class="sechead"><h2>Catálogo de gemas 5★</h2><span class="mute">Toca para usarla como principal</span></div>
-<div class="tools"><input id="qMain" type="search" placeholder="Buscar gema 5★" aria-label="Buscar gema 5 estrellas"></div>
+<div class="tools"><input id="qMain" type="search" placeholder="Buscar gema 5★ (español o inglés)" aria-label="Buscar gema 5 estrellas"></div>
 <div class="cat" id="catMain"></div>
 </div>
 
@@ -155,7 +156,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 <div class="sechead"><h2>Gemas para incrustar</h2><span class="mute" id="invCount"></span></div>
 <div class="tools">
 <div class="tabs" role="group" aria-label="Estrellas"><button id="t5" aria-pressed="true">5★</button><button id="t2" aria-pressed="false">2★</button></div>
-<input id="qInv" type="search" placeholder="Buscar gema" aria-label="Buscar gema para incrustar">
+<input id="qInv" type="search" placeholder="Buscar gema (español o inglés)" aria-label="Buscar gema para incrustar">
 </div>
 <div class="cat" id="catInv"></div>
 <div class="add"><input id="newName" placeholder="¿Falta alguna? Escribe su nombre" aria-label="Nombre de gema nueva"><select id="newStars" aria-label="Estrellas"><option value="2">2★</option><option value="5">5★</option></select><button id="bNew">Añadir al catálogo</button></div>
@@ -197,7 +198,13 @@ function sample(){return{mains:SAMPLE_M.map(([n,r,p])=>({name:n,rank:r,k:kFromPc
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.mains&&d.inv){d.custom=d.custom||{2:[],5:[]};d.pool=d.pool||0;d.inv.forEach(g=>{uid=Math.max(uid,g.id+1);if(g.on===undefined)g.on=true});return d}}catch(e){}return sample()}
 st=load();
-const all=s=>[...(s===5?G5:G2),...st.custom[s]].sort((a,b)=>a.localeCompare(b));
+const ES={"Blood-Soaked Jade": "Jade Ensangrentado", "Phoenix Ashes": "Cenizas de Fénix", "Bottled Hope": "Esperanza Embotellada", "Chip of Stoned Flesh": "Esquirla de Carne Pétrea", "Echoing Shade": "Sombra Expansiva", "Howler's Call": "Llamado del Aullador", "Seeping Bile": "Bilis Supurante", "Zwenson's Haunting": "Tormento de Zwenson", "Blessing of the Worthy": "Bendición de los Valientes", "Frozen Heart": "Corazón Gélido", "Hellfire Fragment": "Fragmento de Fuego Infernal", "Concentrated Will": "Voluntad Concentrada", "Gloom Cask": "Tonel Lóbrego", "Starfire Shard": "Fragmento de Fuego Estelar", "Void Spark": "Chispa del Vacío", "Spiteful Blood": "Sangre Maliciosa", "Maw of the Deep": "Fauces de las Profundidades", "Roiling Consequence": "Consecuencia Caótica", "Hilt of Many Realms": "Empuñadura de Muchos Reinos", "Stormvault": "Refugio de Tormenta", "Wulfheort": "Corazón Licántropo", "Golden Firmament": "Firmamento Dorado", "Colossus Engine": "Motor Colosal", "Blood Floe": "Flujo Sanguíneo", "Haunt Coil": "Espiral Embrujada", "Fated Trail": "Sendero Destinado", "Enigma Latera": "Enigma de Latera", "Hellbound Desire": "Deseo Infernal", "Leviathan Tomb": "Tumba de Leviatán", "Battleguard": "Guardia de Batalla", "Bloody Reach": "Mano de Sangre", "Cutthroat's Grin": "Sonrisa del Degollador", "Follower's Burden": "Carga del Seguidor", "Lightning Core": "Núcleo de Rayo", "Power & Command": "Poder y Mando", "The Hunger": "El Hambre", "Unity Crystal": "Cristal de Unidad", "Fervent Fang": "Colmillo Ferviente", "The Abiding Curse": "La Maldición Permanente", "Volatility Shard": "Esquirla de Volatilidad", "Kir Sling": "Honda de Kir", "Pain Clasp": "Apretón de Dolor", "Ironbane": "Flagelo Férreo", "Mother's Lament": "Lamento de la Madre", "Viper's Bite": "Mordedura de la Víbora", "Igneous Scorn": "Desprecio Ígneo", "Grim Rhythm": "Ritmo Siniestro", "Tear of the Comet": "Resplandor del Cometa", "Mossthorn": "Espinazos", "Cold Confidant": "Confidente Impasible", "Mourneskull": "Craneoliente", "Mercy's Harvest": "Cosecha de Misericordia", "Specter Glass": "Cristal Espectral", "Crimson Behelit": "Behelit Escarlata", "Stubborn Oracle": "Oráculo Obstinado", "Manaflux": "Flujo de Mana", "Fading Nostrum": "Panacea Evanescente", "Rampart Torch": "Pira del Bastión", "Tundra Blight": "Plaga de la Tundra", "The Crucible": "Crisol", "Baneboil": "Hervor Apestado", "The Jolted Eye": "Ojo Sacudido", "Prong Crag": "Peñasco Dentado", "Necroplasmic Totem": "Tótem Necroplásmico"};
+let lang="es";try{lang=localStorage.getItem("gemplanner.lang")||"es"}catch(e){}
+const N=n=>lang==="es"&&ES[n]||n;
+const NN=n=>ES[n]?`${esc(N(n))}<small class="en">${esc(lang==="es"?n:ES[n])}</small>`:esc(n);
+const fold=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const hit=(n,q)=>!q||fold(n).includes(q)||fold(N(n)).includes(q);
+const all=s=>[...(s===5?G5:G2),...st.custom[s]].sort((a,b)=>N(a).localeCompare(N(b),"es"));
 
 function icon(name,s,size){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;
  const a=`hsl(${h} 70% 58%)`,b=`hsl(${h} 70% 28%)`,id="g"+Math.abs(h)+s+size;
@@ -220,33 +227,33 @@ function renderStats(){
 
 function renderBoard(){
  let h=st.mains.map((m,i)=>{const sl=slots(m.rank);const aw=AW[m.name];
-  return `<div class="sock">${icon(m.name,5,52)}<div><div class="nm">${esc(m.name)}</div><div class="mute" style="font-size:14px">${sl?`Huecos: ${sl[5]}×5★ · ${sl[2]}×2★`:"Huecos: sin datos para rango < 6"}</div></div><button class="x" data-rm="${i}" aria-label="Quitar ${esc(m.name)}">✕</button>
+  return `<div class="sock">${icon(m.name,5,52)}<div><div class="nm">${NN(m.name)}</div><div class="mute" style="font-size:14px">${sl?`Huecos: ${sl[5]}×5★ · ${sl[2]}×2★`:"Huecos: sin datos para rango < 6"}</div></div><button class="x" data-rm="${i}" aria-label="Quitar ${esc(N(m.name))}">✕</button>
   <div class="ctl"><label class="sm">Rango<select data-mr="${i}">${rankOpts(m.rank)}</select></label><label class="sm">Progreso<select data-mk="${i}"${steps(5,m.rank)<2?" disabled":""}>${pctOpts(5,m.rank,m.k)}</select></label></div>
   <div class="ft"><span>Para activar <b class="num">${fmt(need(5,m.rank,m.k))}</b></span><span>${aw?`${aw.length} requeridas`:"Requeridas sin datos"}</span></div></div>`}).join("");
  for(let i=st.mains.length;i<8;i++)h+=`<div class="sock empty">Hueco libre: elige una gema 5★ del catálogo</div>`;
  $("board").innerHTML=h;$("mainCount").textContent=`${st.mains.length} de 8 elegidas`}
 
 function renderCatMain(){
- const q=$("qMain").value.trim().toLowerCase(),full=st.mains.length>=8;
- $("catMain").innerHTML=all(5).filter(n=>n.toLowerCase().includes(q)).map(n=>{const on=st.mains.some(m=>m.name===n);
-  return `<div class="gem${on?" on":""}">${icon(n,5,32)}<div class="nm">${esc(n)}${AW[n]?"":"<small>Requeridas sin datos</small>"}</div><button data-main="${esc(n)}"${!on&&full?" disabled":""}>${on?"Quitar":"Elegir"}</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
+ const q=fold($("qMain").value.trim()),full=st.mains.length>=8;
+ $("catMain").innerHTML=all(5).filter(n=>hit(n,q)).map(n=>{const on=st.mains.some(m=>m.name===n);
+  return `<div class="gem${on?" on":""}">${icon(n,5,32)}<div class="nm">${NN(n)}${AW[n]?"":"<small>Requeridas sin datos</small>"}</div><button data-main="${esc(n)}"${!on&&full?" disabled":""}>${on?"Quitar":"Elegir"}</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
 
 function renderCatInv(){
- const q=$("qInv").value.trim().toLowerCase();
- $("catInv").innerHTML=all(tab).filter(n=>n.toLowerCase().includes(q)).map(n=>{const have=st.inv.filter(g=>g.name===n&&g.stars===tab).reduce((a,g)=>a+g.qty,0),r=reqBy(n,tab);
-  return `<div class="gem${have?" on":""}">${icon(n,tab,32)}<div class="nm">${esc(n)}<small>${have?`Tienes ${have}`:""}${have&&r.length?" · ":""}${r.length?`Requerida por ${r.length}`:""}</small></div><button data-add="${esc(n)}" aria-label="Añadir ${esc(n)}">Añadir</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
+ const q=fold($("qInv").value.trim());
+ $("catInv").innerHTML=all(tab).filter(n=>hit(n,q)).map(n=>{const have=st.inv.filter(g=>g.name===n&&g.stars===tab).reduce((a,g)=>a+g.qty,0),r=reqBy(n,tab);
+  return `<div class="gem${have?" on":""}">${icon(n,tab,32)}<div class="nm">${NN(n)}<small>${have?`Tienes ${have}`:""}${have&&r.length?" · ":""}${r.length?`Requerida por ${r.length}`:""}</small></div><button data-add="${esc(n)}" aria-label="Añadir ${esc(n)}">Añadir</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
 
 function renderInv(){
  const rows=[5,2].map(s=>{const list=st.inv.filter(g=>g.stars===s).sort((a,b)=>a.name.localeCompare(b.name)||b.rank-a.rank);
   if(!list.length)return `<h3 class="group">${s}★</h3><p class="mute">Aún no has añadido gemas ${s}★.</p>`;
   return `<h3 class="group">${s}★ · ${list.reduce((a,g)=>a+g.qty,0)} gemas</h3>`+list.map(g=>{const r=reqBy(g.name,s);
-   return `<div class="row${g.on?"":" off"}${g.keep?" kept":""}">${icon(g.name,s,40)}<div class="nm">${esc(g.name)}${r.length?`<span class="req">Requerida por ${esc(r.join(", "))}</span>`:""}</div>
+   return `<div class="row${g.on?"":" off"}${g.keep?" kept":""}">${icon(g.name,s,40)}<div class="nm">${NN(g.name)}${r.length?`<span class="req">Requerida por ${esc(r.map(N).join(", "))}</span>`:""}</div>
    <select class="rk" data-ir="${g.id}" aria-label="Rango">${rankOpts(g.rank)}</select><select class="pc" data-ik="${g.id}" aria-label="Progreso"${steps(s,g.rank)<2?" disabled":""}>${pctOpts(s,g.rank,g.k)}</select>
    <div class="qty"><button data-q="${g.id}" data-d="-1" aria-label="Una menos">−</button><span class="num">${g.qty}</span><button data-q="${g.id}" data-d="1" aria-label="Una más">+</button></div>
    <div class="val num" title="Poder que aporta cada una al incrustarla">${fmt(gives(s,g.rank,g.k))}${g.qty>1?`<br><small class="mute">×${g.qty} = ${fmt(gives(s,g.rank,g.k)*g.qty)}</small>`:""}${g.on?"":`<br><small class="mute">activar ${fmt(need(s,g.rank,g.k))}</small>`}</div>
-   <button class="keep" data-keep="${g.id}" aria-pressed="${!!g.keep}" title="No sugerir extraer su poder" aria-label="Conservar el poder de ${esc(g.name)}"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>${g.keep?"Conservada":"Conservar"}</button>
-   <button class="stt" data-on="${g.id}" aria-pressed="${g.on}" aria-label="Cambiar estado de ${esc(g.name)}">${g.on?"Activa":"Inactiva"}</button>
-   <button class="x" data-del="${g.id}" aria-label="Eliminar ${esc(g.name)}">✕</button></div>`}).join("")}).join("");
+   <button class="keep" data-keep="${g.id}" aria-pressed="${!!g.keep}" title="No sugerir extraer su poder" aria-label="Conservar el poder de ${esc(N(g.name))}"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>${g.keep?"Conservada":"Conservar"}</button>
+   <button class="stt" data-on="${g.id}" aria-pressed="${g.on}" aria-label="Cambiar estado de ${esc(N(g.name))}">${g.on?"Activa":"Inactiva"}</button>
+   <button class="x" data-del="${g.id}" aria-label="Eliminar ${esc(N(g.name))}">✕</button></div>`}).join("")}).join("");
  $("inv").innerHTML=rows;
  const n=st.inv.reduce((a,g)=>a+g.qty,0);$("invCount").textContent=`${n} gemas en tu inventario`}
 
@@ -270,6 +277,8 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
 $("qMain").addEventListener("input",renderCatMain);
 $("pool").value=st.pool;$("pool").addEventListener("change",()=>{st.pool=Math.max(0,parseInt($("pool").value)||0);save();renderResult()});$("qInv").addEventListener("input",renderCatInv);
 const setTab=s=>{tab=s;$("t5").setAttribute("aria-pressed",s===5);$("t2").setAttribute("aria-pressed",s===2);renderCatInv()};
+const setLang=l=>{lang=l;try{localStorage.setItem("gemplanner.lang",l)}catch(e){}$("lES").setAttribute("aria-pressed",l==="es");$("lEN").setAttribute("aria-pressed",l==="en");render()};
+$("lES").onclick=()=>setLang("es");$("lEN").onclick=()=>setLang("en");$("lES").setAttribute("aria-pressed",lang==="es");$("lEN").setAttribute("aria-pressed",lang==="en");
 $("t5").onclick=()=>setTab(5);$("t2").onclick=()=>setTab(2);
 $("bNew").onclick=()=>{const n=$("newName").value.trim(),s=+$("newStars").value;if(!n)return;if(!all(s).some(x=>x.toLowerCase()===n.toLowerCase()))st.custom[s].push(n);$("newName").value="";setTab(s);$("qInv").value=n;render()};
 $("bSample").onclick=()=>{st=sample();$("pool").value=0;render()};
@@ -339,7 +348,7 @@ function renderResult(){
  if(!res.length){el.innerHTML=`<p class="stale">Elige al menos una gema principal.</p>`;return}
  const mt=res.reduce((a,r)=>a+r.matched,0),deficit=Math.max(0,spend-avail),act=deficit?res.filter(r=>!r.infuse).length:res.length;
  const noSlots=res.filter(r=>r.rank<6).map(r=>r.name);
- const gl=g=>`${esc(g.name)} <small>${g.stars}★ r${g.rank}${g.pct?` ≈${g.pct}%`:""}</small>`;
+ const gl=g=>`${esc(N(g.name))} <small>${g.stars}★ r${g.rank}${g.pct?` ≈${g.pct}%`:""}</small>`;
  const step=(t,list,val,extra)=>list.length?`<div class="card"><h3>${t}</h3><ul>${list.map(g=>`<li>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}${extra?extra(g):""}</span><span class="num">${fmt(val(g))}</span></li>`).join("")}</ul></div>`:"";
  el.innerHTML=`${last.at!==snap()?`<p class="stale">Has cambiado datos después de calcular. Pulsa otra vez «Calcular reparto».</p>`:""}
  <div class="sum"><div class="${act===res.length?"good":"bad"}"><b class="num">${act}/${res.length}</b><span>Principales activadas</span></div>
@@ -349,16 +358,16 @@ function renderResult(){
  ${noSlots.length?`<p class="stale">Sin datos de huecos para rango inferior a 6: ${esc(noSlots.join(", "))}.</p>`:""}
  ${extracted.length||activate.length||I?`<h3 class="group">Pasos previos</h3><div class="res" style="margin-top:10px">
  ${step("1 · Extrae el poder de",extracted,g=>g.cost)}
- ${step("2 · Activa antes de incrustar",activate,g=>g.cost,g=>` <small>→ ${esc(g.main)}</small>`)}
- ${I?`<div class="card"><h3>3 · Infunde en las principales</h3><ul>${res.filter(r=>r.infuse).map(r=>`<li>${icon(r.name,5,22)}<span class="n">${esc(r.name)}</span><span class="num">${fmt(r.infuse)}</span></li>`).join("")}</ul><div class="ft2"><span>Poder libre ${fmt(pool)} + extraído ${fmt(E)}</span><span>Gastas <b class="num">${fmt(spend)}</b></span></div></div>`:""}
+ ${step("2 · Activa antes de incrustar",activate,g=>g.cost,g=>` <small>→ ${esc(N(g.main))}</small>`)}
+ ${I?`<div class="card"><h3>3 · Infunde en las principales</h3><ul>${res.filter(r=>r.infuse).map(r=>`<li>${icon(r.name,5,22)}<span class="n">${esc(N(r.name))}</span><span class="num">${fmt(r.infuse)}</span></li>`).join("")}</ul><div class="ft2"><span>Poder libre ${fmt(pool)} + extraído ${fmt(E)}</span><span>Gastas <b class="num">${fmt(spend)}</b></span></div></div>`:""}
  </div><h3 class="group">Gemas incrustadas</h3>`:""}
  <div class="res" style="margin-top:10px">${res.map(r=>{const w=Math.min(100,r.total/Math.max(1,r.need)*100),mg=r.total-r.need;
-  return `<div class="card${r.infuse&&deficit?" short":""}"><h3>${icon(r.name,5,30)}${esc(r.name)}</h3>
+  return `<div class="card${r.infuse&&deficit?" short":""}"><h3>${icon(r.name,5,30)}${esc(N(r.name))}</h3>
   <div class="meta">Rango ${r.rank}${r.pct?` · ≈${r.pct}%`:""} · necesita <span class="num">${fmt(r.need)}</span> · requeridas ${r.matched}/${(AW[r.name]||[]).length}</div>
   <div class="meter"><i style="width:${w}%"></i></div>
   <ul>${r.list.map(g=>`<li>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}</span>${g.req?`<span class="tag">Requerida</span>`:""}${g.on?"":`<span class="tag" style="background:var(--gold)">Activar</span>`}<span class="num">${fmt(g.gives)}</span></li>`).join("")||`<li class="mute">Ninguna gema incrustada</li>`}</ul>
   <div class="ft2"><span>Total <b class="num">${fmt(r.total)}</b></span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
- <p class="unused">${unused.length?`Sin usar: ${unused.map(g=>`${esc(g.name)} ${g.stars}★ r${g.rank}${g.on?"":" (inactiva)"}`).join(", ")}.`:"Has usado todas las gemas."}</p>`}
+ <p class="unused">${unused.length?`Sin usar: ${unused.map(g=>`${esc(N(g.name))} ${g.stars}★ r${g.rank}${g.on?"":" (inactiva)"}`).join(", ")}.`:"Has usado todas las gemas."}</p>`}
 
 $("bCalc").onclick=()=>{const b=$("bCalc");b.disabled=true;b.textContent="Calculando…";
  setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
