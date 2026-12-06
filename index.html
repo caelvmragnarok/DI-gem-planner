@@ -123,7 +123,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 .gem small{display:block;color:var(--mute);font-size:13px}
 small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .gem button{min-height:40px;padding:0 12px}
-.ico{flex:none}
+.ico{flex:none;object-fit:contain}
 </style>
 <div class="wrap sec">
 <div class="sechead"><h2>Catálogo de gemas 5★</h2><span class="mute">Toca para usarla como principal</span></div>
@@ -162,7 +162,8 @@ small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
 <div class="add"><input id="newName" placeholder="¿Falta alguna? Escribe su nombre" aria-label="Nombre de gema nueva"><select id="newStars" aria-label="Estrellas"><option value="2">2★</option><option value="5">5★</option></select><button id="bNew">Añadir al catálogo</button></div>
 <h3 class="group">Tu inventario</h3>
 <div class="inv" id="inv"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 40px"><button id="bSample">Restaurar ejemplo</button><button id="bClear">Vaciar todo</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 24px"><button id="bSample">Restaurar ejemplo</button><button id="bClear">Vaciar todo</button></div>
+<p class="note" style="margin:0 0 40px">Proyecto de fans sin ánimo de lucro. Diablo Immortal, los nombres y los iconos de las gemas son © Blizzard Entertainment.</p>
 </div>
 
 <style>
@@ -206,7 +207,8 @@ const fold=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const hit=(n,q)=>!q||fold(n).includes(q)||fold(N(n)).includes(q);
 const all=s=>[...(s===5?G5:G2),...st.custom[s]].sort((a,b)=>N(a).localeCompare(N(b),"es"));
 
-function icon(name,s,size){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;
+const ICO={"Blood-Soaked Jade": "blood-soaked-jade", "Phoenix Ashes": "phoenix-ashes", "Bottled Hope": "bottled-hope", "Chip of Stoned Flesh": "chip-of-stoned-flesh", "Echoing Shade": "echoing-shade", "Howler's Call": "howlers-call", "Seeping Bile": "seeping-bile", "Zwenson's Haunting": "zwensons-haunting", "Blessing of the Worthy": "blessing-of-the-worthy", "Frozen Heart": "frozen-heart", "Hellfire Fragment": "hellfire-fragment", "Concentrated Will": "concentrated-will", "Gloom Cask": "gloom-cask", "Starfire Shard": "starfire-shard", "Void Spark": "void-spark", "Spiteful Blood": "spiteful-blood", "Maw of the Deep": "maw-of-the-deep", "Roiling Consequence": "roiling-consequence", "Hilt of Many Realms": "hilt-of-many-realms", "Stormvault": "stormvault", "Wulfheort": "wulfheort", "Golden Firmament": "golden-firmament", "Colossus Engine": "colossus-engine", "Blood Floe": "blood-floe", "Haunt Coil": "haunt-coil", "Fated Trail": "fated-trail", "Enigma Latera": "enigma-latera", "Hellbound Desire": "hellbound-desire", "Leviathan Tomb": "leviathan-tomb", "Battleguard": "battleguard", "Bloody Reach": "bloody-reach", "Cutthroat's Grin": "cutthroats-grin", "Follower's Burden": "followers-burden", "Lightning Core": "lightning-core", "Power & Command": "power-command", "The Hunger": "the-hunger", "Unity Crystal": "unity-crystal", "Fervent Fang": "fervent-fang", "The Abiding Curse": "the-abiding-curse", "Volatility Shard": "volatility-shard", "Kir Sling": "kir-sling", "Pain Clasp": "pain-clasp", "Ironbane": "ironbane", "Mother's Lament": "mothers-lament", "Viper's Bite": "vipers-bite", "Igneous Scorn": "igneous-scorn", "Grim Rhythm": "grim-rhythm", "Tear of the Comet": "tear-of-the-comet", "Mossthorn": "mossthorn", "Cold Confidant": "cold-confidant", "Mourneskull": "mourneskull", "Mercy's Harvest": "mercys-harvest", "Specter Glass": "specter-glass", "Crimson Behelit": "crimson-behelit", "Stubborn Oracle": "stubborn-oracle", "Manaflux": "manaflux", "Fading Nostrum": "fading-nostrum", "Rampart Torch": "rampart-torch", "Tundra Blight": "tundra-blight", "The Crucible": "the-crucible", "Baneboil": "baneboil", "The Jolted Eye": "the-jolted-eye", "Prong Crag": "prong-crag", "Necroplasmic Totem": "necroplasmic-totem"};
+function icon(name,s,size){if(ICO[name])return `<img class="ico" src="icons/${ICO[name]}.webp" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`;let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;
  const a=`hsl(${h} 70% 58%)`,b=`hsl(${h} 70% 28%)`,id="g"+Math.abs(h)+s+size;
  return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><polygon points="20,2 36,14 30,37 10,37 4,14" fill="url(#${id})" stroke="${s===5?"#e8c26a":"#a8987f"}" stroke-width="1.5"/><polygon points="20,2 26,15 20,22 14,15" fill="#fff" opacity=".28"/><polygon points="4,14 14,15 10,37" fill="#000" opacity=".22"/></svg>`}
 function rankOpts(r){let o="";for(let i=1;i<=10;i++)o+=`<option value="${i}"${i===r?" selected":""}>Rango ${i}</option>`;return o}
@@ -236,12 +238,12 @@ function renderBoard(){
 function renderCatMain(){
  const q=fold($("qMain").value.trim()),full=st.mains.length>=8;
  $("catMain").innerHTML=all(5).filter(n=>hit(n,q)).map(n=>{const on=st.mains.some(m=>m.name===n);
-  return `<div class="gem${on?" on":""}">${icon(n,5,32)}<div class="nm">${NN(n)}${AW[n]?"":"<small>Requeridas sin datos</small>"}</div><button data-main="${esc(n)}"${!on&&full?" disabled":""}>${on?"Quitar":"Elegir"}</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
+  return `<div class="gem${on?" on":""}">${icon(n,5,44)}<div class="nm">${NN(n)}${AW[n]?"":"<small>Requeridas sin datos</small>"}</div><button data-main="${esc(n)}"${!on&&full?" disabled":""}>${on?"Quitar":"Elegir"}</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
 
 function renderCatInv(){
  const q=fold($("qInv").value.trim());
  $("catInv").innerHTML=all(tab).filter(n=>hit(n,q)).map(n=>{const have=st.inv.filter(g=>g.name===n&&g.stars===tab).reduce((a,g)=>a+g.qty,0),r=reqBy(n,tab);
-  return `<div class="gem${have?" on":""}">${icon(n,tab,32)}<div class="nm">${NN(n)}<small>${have?`Tienes ${have}`:""}${have&&r.length?" · ":""}${r.length?`Requerida por ${r.length}`:""}</small></div><button data-add="${esc(n)}" aria-label="Añadir ${esc(n)}">Añadir</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
+  return `<div class="gem${have?" on":""}">${icon(n,tab,44)}<div class="nm">${NN(n)}<small>${have?`Tienes ${have}`:""}${have&&r.length?" · ":""}${r.length?`Requerida por ${r.length}`:""}</small></div><button data-add="${esc(n)}" aria-label="Añadir ${esc(n)}">Añadir</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
 
 function renderInv(){
  const rows=[5,2].map(s=>{const list=st.inv.filter(g=>g.stars===s).sort((a,b)=>a.name.localeCompare(b.name)||b.rank-a.rank);
