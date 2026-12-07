@@ -69,7 +69,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 <div class="wrap sec">
 <div class="sechead"><h2>Gemas principales</h2><span class="mute" id="mainCount"></span></div>
 <div class="board" id="board"></div>
-<p class="note">Datos de ejemplo: tu inventario del 5 de diciembre. El progreso se elige por copias puestas del tramo; el porcentaje es aproximado y puede variar 1 o 2 puntos respecto al juego.</p>
+<p class="note">El progreso se elige por copias puestas del tramo; el porcentaje es aproximado y puede variar 1 o 2 puntos respecto al juego.</p>
 </div>
 
 <style>
@@ -162,7 +162,7 @@ small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
 <div class="add"><input id="newName" placeholder="¿Falta alguna? Escribe su nombre" aria-label="Nombre de gema nueva"><select id="newStars" aria-label="Estrellas"><option value="2">2★</option><option value="5">5★</option></select><button id="bNew">Añadir al catálogo</button></div>
 <h3 class="group">Tu inventario</h3>
 <div class="inv" id="inv"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 24px"><button id="bSample">Restaurar ejemplo</button><button id="bClear">Vaciar todo</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 24px"><button id="bClear">Vaciar todo</button></div>
 <p class="note" style="margin:0 0 40px">Proyecto de fans sin ánimo de lucro. Diablo Immortal, los nombres y los iconos de las gemas son © Blizzard Entertainment.</p>
 </div>
 
@@ -181,8 +181,6 @@ const RULES={2:{base:4,step:15,power:[0,5,20,45,65,150,235,340,490,685],copies:[
 const G5=["Enigma Latera","Hellbound Desire","Leviathan Tomb","Fated Trail","Haunt Coil","Blood Floe","Colossus Engine","Golden Firmament","Wulfheort","Stormvault","Hilt of Many Realms","Roiling Consequence","Maw of the Deep","Void Spark","Spiteful Blood","Starfire Shard","Gloom Cask","Zwenson's Haunting","Hellfire Fragment","Bottled Hope","Echoing Shade","Concentrated Will","Blood-Soaked Jade","Blessing of the Worthy","Seeping Bile","Howler's Call","Frozen Heart","Chip of Stoned Flesh","Phoenix Ashes"];
 const G2=["Prong Crag","Necroplasmic Totem","Seething Polestar","The Jolted Eye","Baneboil","The Crucible","Tundra Blight","War Herald","Rampart Torch","Fading Nostrum","Manaflux","Stubborn Oracle","Specter Glass","Crimson Behelit","Mercy's Harvest","Mourneskull","Cold Confidant","Mossthorn","Grim Rhythm","Tear of the Comet","Igneous Scorn","Viper's Bite","Mother's Lament","Ironbane","Kir Sling","The Abiding Curse","Pain Clasp","Volatility Shard","Fervent Fang","Lightning Core","Cutthroat's Grin","Unity Crystal","Battleguard","Bloody Reach","The Hunger","Follower's Burden","Power & Command"];
 const AW={"Hellbound Desire":[["Mercy's Harvest",2],["Specter Glass",2],["Igneous Scorn",2],["Echoing Shade",5],["Void Spark",5]],"Leviathan Tomb":[["Golden Firmament",5],["Wulfheort",5],["Fading Nostrum",2],["The Hunger",2],["Stubborn Oracle",2]],"Haunt Coil":[["Specter Glass",2],["Viper's Bite",2],["Igneous Scorn",2],["Seeping Bile",5],["Spiteful Blood",5]],"Blood Floe":[["Mercy's Harvest",2],["Mossthorn",2],["Cold Confidant",2],["Starfire Shard",5],["Gloom Cask",5]],"Colossus Engine":[["Mossthorn",2],["Mother's Lament",2],["Ironbane",2],["Maw of the Deep",5],["Void Spark",5]],"Roiling Consequence":[["Pain Clasp",2],["Cutthroat's Grin",2],["Bloody Reach",2],["Bottled Hope",5],["Gloom Cask",5]],"Spiteful Blood":[["Battleguard",2],["Bloody Reach",2],["Kir Sling",2],["Echoing Shade",5],["Frozen Heart",5]],"Bottled Hope":[["Lightning Core",2],["Power & Command",2],["The Hunger",2],["Howler's Call",5],["Blessing of the Worthy",5]],"Blood-Soaked Jade":[["Unity Crystal",2],["Cutthroat's Grin",2],["Lightning Core",2],["Zwenson's Haunting",5],["Echoing Shade",5]]};
-const SAMPLE_M=[["Blood Floe",8,11],["Blood-Soaked Jade",7,16],["Bottled Hope",7,0],["Roiling Consequence",7,48],["Colossus Engine",6,64],["Haunt Coil",6,64],["Leviathan Tomb",6,24],["Hellbound Desire",6,0]];
-const SAMPLE_I=[["Wulfheort",5,6,32],["Seeping Bile",5,5,0],["Starfire Shard",5,5,32],["Frozen Heart",5,4,60],["Blessing of the Worthy",5,4,20],["Concentrated Will",5,4,0],["Echoing Shade",5,4,20],["Echoing Shade",5,4,0],["Bottled Hope",5,4,40],["Maw of the Deep",5,4,20],["Zwenson's Haunting",5,3,0],["Gloom Cask",5,3,0],["Enigma Latera",5,3,0],["Gloom Cask",5,2,0],["Power & Command",2,10,0],["Fervent Fang",2,10,0],["Pain Clasp",2,10,0],["Mother's Lament",2,10,0],["Crimson Behelit",2,10,0],["Specter Glass",2,10,0],["Baneboil",2,10,0],["Bloody Reach",2,9,66],["Grim Rhythm",2,9,83],["Unity Crystal",2,8,0],["Ironbane",2,8,0],["Cold Confidant",2,7,0],["Mercy's Harvest",2,7,0],["Stubborn Oracle",2,7,0],["The Hunger",2,3,0,2],["The Hunger",2,2,0,5]];
 const KEY="gemplanner.v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -195,7 +193,7 @@ const slots=r=>r<6?null:{5:r===6?1:2,2:3};
 const fmt=n=>n.toLocaleString("es-ES");
 let uid=1;
 let st,tab=5;
-function sample(){return{mains:SAMPLE_M.map(([n,r,p])=>({name:n,rank:r,k:kFromPct(5,r,p)})),inv:SAMPLE_I.map(([n,s,r,p,q])=>({id:uid++,name:n,stars:s,rank:r,k:kFromPct(s,r,p),qty:q||1,on:true})),custom:{2:[],5:[]},pool:0}}
+function sample(){return{mains:[],inv:[],custom:{2:[],5:[]},pool:0}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.mains&&d.inv){d.custom=d.custom||{2:[],5:[]};d.pool=d.pool||0;d.inv.forEach(g=>{uid=Math.max(uid,g.id+1);if(g.on===undefined)g.on=true});return d}}catch(e){}return sample()}
 st=load();
@@ -283,7 +281,6 @@ const setLang=l=>{lang=l;try{localStorage.setItem("gemplanner.lang",l)}catch(e){
 $("lES").onclick=()=>setLang("es");$("lEN").onclick=()=>setLang("en");$("lES").setAttribute("aria-pressed",lang==="es");$("lEN").setAttribute("aria-pressed",lang==="en");
 $("t5").onclick=()=>setTab(5);$("t2").onclick=()=>setTab(2);
 $("bNew").onclick=()=>{const n=$("newName").value.trim(),s=+$("newStars").value;if(!n)return;if(!all(s).some(x=>x.toLowerCase()===n.toLowerCase()))st.custom[s].push(n);$("newName").value="";setTab(s);$("qInv").value=n;render()};
-$("bSample").onclick=()=>{st=sample();$("pool").value=0;render()};
 $("bClear").onclick=()=>{st={mains:[],inv:[],custom:st.custom,pool:0};$("pool").value=0;render()};
 
 function exportJSON(){return JSON.stringify({main_gems:st.mains.map(m=>({name:m.name,stars:5,rank:m.rank,percent:pct(5,m.rank,m.k),gem_power_to_activate:need(5,m.rank,m.k),awakening_gems:(AW[m.name]||[]).map(([n,s])=>({name:n,stars:s}))})),
