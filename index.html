@@ -171,8 +171,12 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:#000a}
 dialog textarea{width:100%;height:280px;background:#120e0b;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:13px/1.4 ui-monospace,monospace;padding:10px}
 dialog .act{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
-#msg{color:var(--ok);font-size:14px;margin-right:auto;align-self:center}
+#msg,#sMsg{color:var(--ok);font-size:14px;margin-right:auto;align-self:center}
+.simg{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+.simg img{display:block;width:100%;height:auto}
+.sharebar{display:flex;justify-content:flex-end;margin:0 0 12px}
 </style>
+<dialog id="sDlg" aria-label="Imagen del reparto"><h2>Reparto de gemas</h2><div class="simg"><img id="sImg" alt="Imagen con el reparto de gemas calculado"></div><div class="act"><span id="sMsg"></span><button id="sShare" class="pri">Compartir</button><button id="sDown">Descargar</button><button id="sCopy">Copiar</button><button id="sClose">Cerrar</button></div></dialog>
 <dialog id="dlg"><h2 id="dTitle"></h2><p class="mute" id="dHelp"></p><textarea id="dText" aria-label="JSON"></textarea><div class="act"><span id="msg"></span><button id="dCopy">Copiar</button><button id="dLoad" class="pri">Cargar</button><button id="dClose">Cerrar</button></div></dialog>
 
 <script>
@@ -354,6 +358,7 @@ function renderResult(){
  <div><b class="num">${mt}</b><span>Requeridas colocadas</span></div>
  <div><b class="num">${fmt(E)}</b><span>Poder a extraer (${extracted.length} gemas)</span></div>
  <div class="${deficit?"bad":"good"}"><b class="num">${fmt(deficit?-deficit:avail-spend)}</b><span>${deficit?"Poder que te falta":"Poder sobrante"} · usas ${fmt(spend)} de ${fmt(avail)}</span></div></div>
+ <div class="sharebar"><button id="bShare" class="pri">Compartir como imagen</button></div>
  ${noSlots.length?`<p class="stale">Sin datos de huecos para rango inferior a 6: ${esc(noSlots.join(", "))}.</p>`:""}
  ${extracted.length||activate.length||I?`<h3 class="group">Pasos previos</h3><div class="res" style="margin-top:10px">
  ${step("1 · Extrae el poder de",extracted,g=>g.cost)}
@@ -367,6 +372,80 @@ function renderResult(){
   <ul>${r.list.map(g=>`<li>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}</span>${g.req?`<span class="tag">Requerida</span>`:""}${g.on?"":`<span class="tag" style="background:var(--gold)">Activar</span>`}<span class="num">${fmt(g.gives)}</span></li>`).join("")||`<li class="mute">Ninguna gema incrustada</li>`}</ul>
   <div class="ft2"><span>Total <b class="num">${fmt(r.total)}</b></span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
  <p class="unused">${unused.length?`Sin usar: ${unused.map(g=>`${esc(N(g.name))} ${g.stars}★ r${g.rank}${g.on?"":" (inactiva)"}`).join(", ")}.`:"Has usado todas las gemas."}</p>`}
+
+const imgCache={};
+const loadImg=src=>imgCache[src]||(imgCache[src]=new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src}));
+async function shareCanvas(){
+ const{res,extracted,activate,E,I,avail,spend}=last;
+ const C={bg:"#14100d",panel:"#1f1914",line:"#3a2e22",ink:"#efe4d4",mute:"#a8987f",ember:"#f08a2c",gold:"#e8c26a",ok:"#7fc66a",blood:"#d0453a"};
+ const W=1080,P=32,GAP=20,CW=(W-2*P-GAP)/2,ROW=46,HEAD=104,FOOT=54;
+ const F=(w,s,serif)=>`${w} ${s}px ${serif?"Cinzel, Georgia, serif":"'Alegreya Sans', system-ui, sans-serif"}`;
+ try{await document.fonts.ready}catch(e){}
+ const names=new Set(res.flatMap(r=>[r.name,...r.list.map(g=>g.name)]));
+ const icons={};await Promise.all([...names].map(async n=>{if(ICO[n])icons[n]=await loadImg(`icons/${ICO[n]}.webp`)}));
+ const pre=[];
+ if(extracted.length)pre.push(["Extraer poder de",extracted.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} (${fmt(g.cost)})`).join(" · ")]);
+ if(activate.length)pre.push(["Activar antes de incrustar",activate.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} → ${N(g.main)}`).join(" · ")]);
+ const cv=document.createElement("canvas"),x=cv.getContext("2d");
+ const wrap=(t,maxW,font)=>{x.font=font;const out=[];let line="";for(const w of t.split(" ")){const tr=line?line+" "+w:w;if(x.measureText(tr).width>maxW&&line){out.push(line);line=w}else line=tr}if(line)out.push(line);return out};
+ const preLines=pre.map(([h,t])=>[h,wrap(t,W-2*P-32,F(400,22))]);
+ const preH=preLines.length?24+preLines.reduce((a,[,l])=>a+34+l.length*30,0)+12:0;
+ const cardH=r=>HEAD+Math.max(1,r.list.length)*ROW+FOOT;
+ const rows=[];for(let i=0;i<res.length;i+=2)rows.push(Math.max(cardH(res[i]),res[i+1]?cardH(res[i+1]):0));
+ const TOP=150,H=TOP+preH+rows.reduce((a,h)=>a+h+GAP,0)+60;
+ cv.width=W;cv.height=H;
+ const rr=(X,Y,w,h,r,fill,stroke)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke()}};
+ const fit=(t,maxW)=>{if(x.measureText(t).width<=maxW)return t;while(t.length>1&&x.measureText(t+"…").width>maxW)t=t.slice(0,-1);return t+"…"};
+ const ico=(n,X,Y,s,stars)=>{if(icons[n])x.drawImage(icons[n],X,Y,s,s);else{x.beginPath();x.arc(X+s/2,Y+s/2,s/2.4,0,7);x.fillStyle=stars===5?C.gold:C.mute;x.fill()}};
+ x.fillStyle=C.bg;x.fillRect(0,0,W,H);
+ x.textBaseline="alphabetic";x.fillStyle=C.ember;x.font=F(700,42,1);x.fillText("Planificador de gemas",P,70);
+ const d=new Date();x.fillStyle=C.mute;x.font=F(400,24);
+ const def=Math.max(0,spend-avail);
+ x.fillText(fit(`${d.toLocaleDateString("es-ES")} · ${def?`faltan ${fmt(def)} de poder`:`${res.length}/${res.length} activadas`} · ${res.reduce((a,r)=>a+r.matched,0)} requeridas · infundir ${fmt(I)}${E?` · extraer ${fmt(E)}`:""}`,W-2*P),P,112);
+ let y=TOP;
+ if(preLines.length){rr(P,y,W-2*P,preH-12,14,C.panel,C.line);let yy=y+40;for(const[h,l]of preLines){x.fillStyle=C.gold;x.font=F(700,22);x.fillText(h,P+16,yy);yy+=32;x.fillStyle=C.ink;x.font=F(400,22);for(const t of l){x.fillText(t,P+16,yy);yy+=30}yy+=4}y+=preH}
+ res.forEach((r,i)=>{const X=P+(i%2)*(CW+GAP),Y=y+rows.slice(0,Math.floor(i/2)).reduce((a,h)=>a+h+GAP,0),h=cardH(r);
+  rr(X,Y,CW,h,16,C.panel,r.infuse&&spend>avail?C.blood:C.line);
+  ico(r.name,X+16,Y+14,44,5);x.fillStyle=C.ink;x.font=F(700,26);x.fillText(fit(N(r.name),CW-90),X+70,Y+46);
+  x.fillStyle=C.mute;x.font=F(400,19);x.fillText(fit(`Rango ${r.rank}${r.pct?` · ≈${r.pct}%`:""} · necesita ${fmt(r.need)} · requeridas ${r.matched}/${(AW[r.name]||[]).length}`,CW-32),X+16,Y+80);
+  rr(X+16,Y+90,CW-32,8,4,"#120e0b");rr(X+16,Y+90,Math.max(8,(CW-32)*Math.min(1,r.total/Math.max(1,r.need))),8,4,C.ember);
+  r.list.forEach((g,k)=>{const yy=Y+HEAD+k*ROW;ico(g.name,X+16,yy+4,34,g.stars);
+   x.font=F(700,19);const vw=x.measureText(fmt(g.gives)).width;x.fillStyle=C.ink;x.textAlign="right";x.fillText(fmt(g.gives),X+CW-16,yy+28);x.textAlign="left";
+   let right=X+CW-24-vw;
+   if(g.req||!g.on){const tag=g.req?"Requerida":"Activar";x.font=F(700,16);const tw=x.measureText(tag).width+14;right-=tw;rr(right,yy+10,tw,26,5,g.req?C.ok:C.gold);x.fillStyle="#10200b";x.fillText(tag,right+7,yy+29);right-=8}
+   const meta=` ${g.stars}★ r${g.rank}${g.pct?` ≈${g.pct}%`:""}`;x.font=F(400,16);const mw=x.measureText(meta).width;
+   x.font=F(500,21);const nm=fit(N(g.name),right-(X+60)-mw);x.fillStyle=C.ink;x.fillText(nm,X+60,yy+28);const nw=x.measureText(nm).width;
+   x.font=F(400,16);x.fillStyle=C.mute;x.fillText(meta,X+60+nw,yy+28)});
+  if(!r.list.length){x.fillStyle=C.mute;x.font=F(400,20);x.fillText("Ninguna gema incrustada",X+16,Y+HEAD+28)}
+  const fy=Y+h-20;x.strokeStyle=C.line;x.lineWidth=1;x.beginPath();x.moveTo(X+16,fy-30);x.lineTo(X+CW-16,fy-30);x.stroke();
+  x.fillStyle=C.ink;x.font=F(400,20);x.fillText("Total ",X+16,fy);x.font=F(700,20);x.fillText(fmt(r.total),X+16+x.measureText("Total  ").width,fy);
+  const mg=r.total-r.need,lab=r.infuse?"Infundir ":"Margen ",val=r.infuse?fmt(r.infuse):"+"+fmt(mg);
+  x.font=F(700,20);const vw2=x.measureText(val).width;x.fillStyle=r.infuse?C.gold:C.ok;x.textAlign="right";x.fillText(val,X+CW-16,fy);
+  x.fillStyle=C.ink;x.font=F(400,20);x.fillText(lab,X+CW-20-vw2,fy);x.textAlign="left"});
+ x.fillStyle=C.mute;x.font=F(400,18);x.fillText("Planificador de gemas · Diablo Immortal © Blizzard Entertainment",P,H-24);
+ return cv}
+
+let shareBlob=null,shareUrl=null;
+async function openShare(){
+ const b=$("bShare");if(b){b.disabled=true;b.textContent="Generando imagen…"}
+ try{const cv=await shareCanvas();shareBlob=await new Promise(r=>cv.toBlob(r,"image/png"));
+  if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl=URL.createObjectURL(shareBlob);
+  $("sImg").src=shareUrl;$("sMsg").textContent="";
+  const f=new File([shareBlob],"reparto-gemas.png",{type:"image/png"});
+  $("sShare").hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));
+  $("sDlg").showModal()}
+ catch(e){alertMsg("No se pudo generar la imagen")}
+ finally{if(b){b.disabled=false;b.textContent="Compartir como imagen"}}}
+const alertMsg=t=>{const p=$("result").querySelector(".stale.share")||Object.assign(document.createElement("p"),{className:"stale share"});p.textContent=t;$("result").prepend(p)};
+document.addEventListener("click",e=>{if(e.target.closest("#bShare"))openShare()});
+$("sClose").onclick=()=>$("sDlg").close();
+$("sShare").onclick=async()=>{try{await navigator.share({files:[new File([shareBlob],"reparto-gemas.png",{type:"image/png"})],title:"Reparto de gemas"});$("sMsg").textContent="Compartida"}catch(e){if(e.name!=="AbortError")$("sMsg").textContent="No se pudo compartir; mantén pulsada la imagen para guardarla"}};
+let dlNs=null;try{if(window.claude&&typeof window.claude.use==="function")window.claude.use("downloads").then(d=>{dlNs=d}).catch(()=>{})}catch(e){}
+$("sDown").onclick=async()=>{
+ if(dlNs){try{await dlNs.save({filename:"reparto-gemas.png",data:shareBlob});$("sMsg").textContent="Imagen guardada"}
+  catch(e){$("sMsg").textContent=e&&e.code==="declined"?"Descarga cancelada":"No se pudo descargar; mantén pulsada la imagen para guardarla"}return}
+ const a=document.createElement("a");a.href=shareUrl;a.download="reparto-gemas.png";document.body.append(a);a.click();a.remove();$("sMsg").textContent="Si no se descarga, mantén pulsada la imagen (o clic derecho) para guardarla"};
+$("sCopy").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":shareBlob})]);$("sMsg").textContent="Imagen copiada"}catch(e){$("sMsg").textContent="No se pudo copiar; mantén pulsada la imagen para guardarla"}};
 
 $("bCalc").onclick=()=>{const b=$("bCalc");b.disabled=true;b.textContent="Calculando…";
  setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
