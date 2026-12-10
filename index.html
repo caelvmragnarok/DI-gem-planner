@@ -149,6 +149,7 @@ small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .keep svg{flex:none}
 .keep[aria-pressed=true]{color:#1a0f05;background:var(--gold);border-color:var(--gold);font-weight:700}
 .row.kept{border-color:#7a6230}
+.row.flash{border-color:var(--ember);box-shadow:0 0 0 2px var(--ember)}
 .add{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .add input{flex:1 1 200px}
 </style>
@@ -175,7 +176,24 @@ dialog .act{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-w
 .simg{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
 .simg img{display:block;width:100%;height:auto}
 .sharebar{display:flex;justify-content:flex-end;margin:0 0 12px}
+.ahead{display:flex;gap:12px;align-items:center}
+.ahead h2{font-size:22px}
+.aform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0 10px}
+.aform select{width:100%}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--ember)}
+.aval{margin:6px 0 0;color:var(--gold);font-weight:700}
 </style>
+<dialog id="aDlg" aria-labelledby="aTitle"><div class="ahead"><span id="aIco"></span><div><h2 id="aTitle"></h2><span class="mute" id="aSub"></span></div></div>
+<div class="aform">
+<label class="sm">Rango<select id="aRank"></select></label>
+<label class="sm">Progreso<select id="aPct"></select></label>
+<div class="sm">Cantidad<div class="qty"><button type="button" id="aMinus" aria-label="Una menos">−</button><span class="num" id="aQty">1</span><button type="button" id="aPlus" aria-label="Una más">+</button></div></div>
+<div class="sm">Estado<div class="tabs" role="group" aria-label="Estado"><button type="button" id="aAct" aria-pressed="true">Activa</button><button type="button" id="aInact" aria-pressed="false">Inactiva</button></div></div>
+</div>
+<label class="chk"><input type="checkbox" id="aKeep"> Conservar su poder (no sugerir extraerlo)</label>
+<p class="aval" id="aVal"></p>
+<div class="act"><button type="button" id="aCancel">Cancelar</button><button type="button" id="aOk" class="pri">Añadir al inventario</button></div></dialog>
 <dialog id="sDlg" aria-label="Imagen del reparto"><h2>Reparto de gemas</h2><div class="simg"><img id="sImg" alt="Imagen con el reparto de gemas calculado"></div><div class="act"><span id="sMsg"></span><button id="sShare" class="pri">Compartir</button><button id="sDown">Descargar</button><button id="sCopy">Copiar</button><button id="sClose">Cerrar</button></div></dialog>
 <dialog id="dlg"><h2 id="dTitle"></h2><p class="mute" id="dHelp"></p><textarea id="dText" aria-label="JSON"></textarea><div class="act"><span id="msg"></span><button id="dCopy">Copiar</button><button id="dLoad" class="pri">Cargar</button><button id="dClose">Cerrar</button></div></dialog>
 
@@ -248,7 +266,7 @@ function renderCatInv(){
   return `<div class="gem${have?" on":""}">${icon(n,tab,44)}<div class="nm">${NN(n)}<small>${have?`Tienes ${have}`:""}${have&&r.length?" · ":""}${r.length?`Requerida por ${r.length}`:""}</small></div><button data-add="${esc(n)}" aria-label="Añadir ${esc(n)}">Añadir</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
 
 function renderInv(){
- const rows=[5,2].map(s=>{const list=st.inv.filter(g=>g.stars===s).sort((a,b)=>a.name.localeCompare(b.name)||b.rank-a.rank);
+ const rows=[5,2].map(s=>{const list=st.inv.filter(g=>g.stars===s);
   if(!list.length)return `<h3 class="group">${s}★</h3><p class="mute">Aún no has añadido gemas ${s}★.</p>`;
   return `<h3 class="group">${s}★ · ${list.reduce((a,g)=>a+g.qty,0)} gemas</h3>`+list.map(g=>{const r=reqBy(g.name,s);
    return `<div class="row${g.on?"":" off"}${g.keep?" kept":""}">${icon(g.name,s,40)}<div class="nm">${NN(g.name)}${r.length?`<span class="req">Requerida por ${esc(r.map(N).join(", "))}</span>`:""}</div>
@@ -267,7 +285,7 @@ const find=id=>st.inv.find(g=>g.id===+id);
 document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
  if(d.main!==undefined){const i=st.mains.findIndex(m=>m.name===d.main);if(i>=0)st.mains.splice(i,1);else if(st.mains.length<8)st.mains.push({name:d.main,rank:6,k:0});render()}
  else if(d.rm!==undefined){st.mains.splice(+d.rm,1);render()}
- else if(d.add!==undefined){st.inv.push({id:uid++,name:d.add,stars:tab,rank:1,k:0,qty:1,on:true});render()}
+ else if(d.add!==undefined){openAdd(d.add,tab)}
  else if(d.on!==undefined){const g=find(d.on);g.on=!g.on;render()}
  else if(d.keep!==undefined){const g=find(d.keep);g.keep=!g.keep;render()}
  else if(d.q!==undefined){const g=find(d.q);g.qty=Math.max(1,g.qty+ +d.d);render()}
@@ -447,6 +465,21 @@ $("sDown").onclick=async()=>{
  const a=document.createElement("a");a.href=shareUrl;a.download="reparto-gemas.png";document.body.append(a);a.click();a.remove();$("sMsg").textContent="Si no se descarga, mantén pulsada la imagen (o clic derecho) para guardarla"};
 $("sCopy").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":shareBlob})]);$("sMsg").textContent="Imagen copiada"}catch(e){$("sMsg").textContent="No se pudo copiar; mantén pulsada la imagen para guardarla"}};
 
+const lastAdd={2:{rank:1},5:{rank:1}};let adding=null;
+function addVal(){const a=adding;$("aVal").textContent=`Aporta ${fmt(gives(a.stars,a.rank,a.k))} cada una al incrustarla`+(a.on?"":` · activarla cuesta ${fmt(need(a.stars,a.rank,a.k))}`)+(a.qty>1?` · total ${fmt(gives(a.stars,a.rank,a.k)*a.qty)}`:"")}
+function addFill(){const a=adding;$("aRank").innerHTML=rankOpts(a.rank);$("aPct").innerHTML=pctOpts(a.stars,a.rank,a.k);$("aPct").disabled=steps(a.stars,a.rank)<2;$("aQty").textContent=a.qty;
+ $("aAct").setAttribute("aria-pressed",a.on);$("aInact").setAttribute("aria-pressed",!a.on);$("aKeep").checked=a.keep;addVal()}
+function openAdd(name,stars){adding={name,stars,rank:lastAdd[stars].rank,k:0,qty:1,on:true,keep:false};
+ $("aIco").innerHTML=icon(name,stars,52);$("aTitle").textContent=N(name);$("aSub").textContent=`${stars}★${ES[name]?` · ${lang==="es"?name:ES[name]}`:""}`;addFill();$("aDlg").showModal();$("aRank").focus()}
+$("aRank").addEventListener("change",()=>{adding.rank=+$("aRank").value;adding.k=0;addFill()});
+$("aPct").addEventListener("change",()=>{adding.k=+$("aPct").value;addVal()});
+$("aMinus").onclick=()=>{adding.qty=Math.max(1,adding.qty-1);$("aQty").textContent=adding.qty;addVal()};
+$("aPlus").onclick=()=>{adding.qty++;$("aQty").textContent=adding.qty;addVal()};
+$("aAct").onclick=()=>{adding.on=true;addFill()};$("aInact").onclick=()=>{adding.on=false;addFill()};
+$("aKeep").addEventListener("change",()=>{adding.keep=$("aKeep").checked});
+$("aCancel").onclick=()=>$("aDlg").close();
+$("aOk").onclick=()=>{const a=adding;lastAdd[a.stars]={rank:a.rank};st.inv.push({id:uid++,name:a.name,stars:a.stars,rank:a.rank,k:a.k,qty:a.qty,on:a.on,keep:a.keep});$("aDlg").close();render();
+ const row=document.querySelector(`[data-del="${uid-1}"]`);if(row){const r=row.closest(".row");r.classList.add("flash");setTimeout(()=>r.classList.remove("flash"),1600)}};
 $("bCalc").onclick=()=>{const b=$("bCalc");b.disabled=true;b.textContent="Calculando…";
  setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
 render();
