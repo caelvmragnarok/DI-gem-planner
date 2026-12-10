@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planificador de gemas v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for a player, dense but calm
+   IDEA the game's gem forge: a row of eight sockets above a satchel of loose gems
+   PICTURE the socket board with the eight main gems, rank, progress and power needed
+   COLOUR fixed night palette: soot ground, ember orange lead, gold support, blood red accent
+   TYPE Cinzel for headings, Alegreya Sans for text
+   LAYOUT board across the top, then two catalogue sections; one column on phones */
+:root{color-scheme:dark;--bg:#14100d;--panel:#1f1914;--line:#3a2e22;--ink:#efe4d4;--mute:#a8987f;--ember:#f08a2c;--gold:#e8c26a;--blood:#d0453a;--ok:#7fc66a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,5vw,40px);color:var(--ember)}
+h2{font-size:22px;color:var(--gold)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{background:#2a221a;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--ember)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.pri{background:var(--ember);color:#1a0f05;border-color:var(--ember);font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+select,input{background:#120e0b;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+.mute{color:var(--mute)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:24px 0 8px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+header p{margin:4px 0 0;color:var(--mute)}
+.bar{z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:4px 16px;padding:10px 0}
+.stat b{display:block;font-size:22px;color:var(--gold)}
+.stat span{font-size:14px;color:var(--mute)}
+.stat.warn b{color:var(--blood)}
+@media(min-width:601px){.bar{position:sticky;top:0}#result{scroll-margin-top:96px}}
+</style>
+<div class="wrap">
+<header>
+<div><h1>Planificador de gemas <span style="color:var(--gold)">v2</span></h1><p>Elige tus 8 gemas principales y las gemas que tienes para incrustar.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><div class="tabs" role="group" aria-label="Idioma de los nombres de gemas"><button id="lES" aria-pressed="true" title="Nombres en español">ES</button><button id="lEN" aria-pressed="false" title="Names in English">EN</button></div><button id="bExport">Exportar JSON</button><button id="bImport">Importar</button></div>
+</header>
+</div>
+<div class="bar"><div class="wrap stats" id="stats"></div></div>
+
+<style>
+.sec{padding:28px 0 8px}
+.sechead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.sock{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.sock.empty{border-style:dashed;display:flex;justify-content:center;min-height:132px;color:var(--mute)}
+.sock .nm{font-weight:700;font-size:17px;line-height:1.2}
+.sock .ctl{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.sock .ft{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.sock .ft b{color:var(--ember)}
+.x{min-height:36px;padding:0 10px;color:var(--mute)}
+label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+</style>
+<div class="wrap sec">
+<div class="sechead"><h2>Gemas principales</h2><span class="mute" id="mainCount"></span></div>
+<div class="board" id="board"></div>
+<p class="note">El progreso se elige por copias puestas del tramo; el porcentaje es aproximado y puede variar 1 o 2 puntos respecto al juego.</p>
+</div>
+
+<style>
+.calc{background:linear-gradient(135deg,#2b1a0e,#1f1914);border:1px solid #5a3a1c;border-radius:14px;padding:16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
+.calc p{margin:0;flex:1 1 280px;color:var(--mute)}
+.calc label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+.calc input{width:110px}
+.calc .pri{min-width:180px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:4px 16px;margin:18px 0 12px}
+.sum b{display:block;font-size:26px;color:var(--gold);line-height:1.2}
+.sum span{font-size:14px;color:var(--mute)}
+.sum .bad b{color:var(--blood)}
+.sum .good b{color:var(--ok)}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card.short{border-color:var(--blood)}
+.card h3{margin:0;font-size:17px;display:flex;gap:10px;align-items:center}
+.card .meta{font-size:14px;color:var(--mute);margin:4px 0 8px}
+.meter{height:8px;border-radius:4px;background:#120e0b;overflow:hidden;margin-bottom:8px}
+.meter i{display:block;height:100%;background:var(--ember)}
+.card.short .meter i{background:var(--blood)}
+.card ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.card li{display:flex;gap:8px;align-items:center;font-size:15px}
+.card li .n{flex:1;line-height:1.2}
+.card li .n small{color:var(--mute)}
+.tag{font-size:12px;color:#10200b;background:var(--ok);border-radius:4px;padding:0 5px;font-weight:700}
+.card .ft2{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px}
+.stale{color:var(--blood);font-size:14px;margin:8px 0 0}
+.unused{margin-top:14px;font-size:15px;color:var(--mute)}
+</style>
+<div class="wrap sec" id="calcSec">
+<div class="sechead"><h2>Reparto de gemas</h2></div>
+<div class="calc">
+<p>Activa todas las principales y busca el máximo de bonus de despertar: cada gema requerida en su hueco suma su resonancia hasta los umbrales 20/40/60/160/260. Después maximiza la resonancia del resto de huecos. Si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
+<label>Margen de seguridad<input id="margin" type="number" min="0" step="10" value="150" inputmode="numeric"></label>
+<label>Poder de gema libre<input id="pool" type="number" min="0" step="10" value="0" inputmode="numeric"></label>
+<button class="pri" id="bCalc">Calcular reparto</button>
+</div>
+<div id="result"></div>
+</div>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tools input{flex:1 1 220px}
+.tabs{display:flex;gap:6px}
+.tabs button[aria-pressed=true]{background:var(--ember);color:#1a0f05;border-color:var(--ember);font-weight:700}
+.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.gem{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 10px}
+.gem .nm{flex:1;line-height:1.2}
+.gem.on{border-color:var(--ember)}
+.gem small{display:block;color:var(--mute);font-size:13px}
+small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.gem button{min-height:40px;padding:0 12px}
+.ico{flex:none;object-fit:contain}
+</style>
+<div class="wrap sec">
+<div class="sechead"><h2>Catálogo de gemas 5★</h2><span class="mute">Toca para usarla como principal</span></div>
+<div class="tools"><input id="qMain" type="search" placeholder="Buscar gema 5★ (español o inglés)" aria-label="Buscar gema 5 estrellas"></div>
+<div class="cat" id="catMain"></div>
+</div>
+
+<style>
+.inv{display:grid;gap:8px;margin-top:14px}
+.row{display:grid;grid-template-columns:44px minmax(0,1.4fr) 92px minmax(0,1.2fr) 76px 120px 84px 104px 120px 40px;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.row .nm{font-weight:700;line-height:1.2}
+.row .req{display:block;font-size:13px;color:var(--ok);font-weight:500}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{min-height:40px;min-width:40px;padding:0}
+.qty span{min-width:1.6em;text-align:center}
+.val{text-align:right;color:var(--gold);font-weight:700}
+.group{font-family:Cinzel,Georgia,serif;color:var(--mute);margin:18px 0 0;font-size:16px}
+@media(max-width:760px){.row{grid-template-columns:44px minmax(0,1fr) auto auto}.row .nm{grid-column:2;grid-row:1}.row .stt{grid-column:3;grid-row:1}.row .x{grid-column:4;grid-row:1}.row .rk{grid-column:1/3;grid-row:2}.row .pc{grid-column:3/5;grid-row:2}.row .qty{grid-column:1/3;grid-row:3}.row .keep{grid-column:3;grid-row:3}.row .val{grid-column:4;grid-row:3}.row .ql{grid-column:1/3;grid-row:4}.row span.ql{display:none}}
+.stt{min-height:40px;padding:0 10px;color:var(--ok);border-color:#3d5a2e}
+.stt[aria-pressed=false]{color:var(--blood);border-color:#6a2a24}
+.row.off{border-style:dashed;background:#1a1511}
+.keep{min-height:40px;padding:0 10px;display:inline-flex;gap:6px;align-items:center;justify-content:center;color:var(--mute)}
+.keep svg{flex:none}
+.keep[aria-pressed=true]{color:#1a0f05;background:var(--gold);border-color:var(--gold);font-weight:700}
+.row.kept{border-color:#7a6230}
+.row.flash{border-color:var(--ember);box-shadow:0 0 0 2px var(--ember)}
+.add{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.add input{flex:1 1 200px}
+</style>
+<div class="wrap sec">
+<div class="sechead"><h2>Gemas para incrustar</h2><span class="mute" id="invCount"></span></div>
+<div class="tools">
+<div class="tabs" role="group" aria-label="Estrellas"><button id="t5" aria-pressed="true">5★</button><button id="t2" aria-pressed="false">2★</button></div>
+<input id="qInv" type="search" placeholder="Buscar gema (español o inglés)" aria-label="Buscar gema para incrustar">
+</div>
+<div class="cat" id="catInv"></div>
+<div class="add"><input id="newName" placeholder="¿Falta alguna? Escribe su nombre" aria-label="Nombre de gema nueva"><select id="newStars" aria-label="Estrellas"><option value="2">2★</option><option value="5">5★</option></select><button id="bNew">Añadir al catálogo</button></div>
+<h3 class="group">Tu inventario</h3>
+<div class="inv" id="inv"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 24px"><button id="bClear">Vaciar todo</button></div>
+<p class="note" style="margin:0 0 40px">Proyecto de fans sin ánimo de lucro. Diablo Immortal, los nombres y los iconos de las gemas son © Blizzard Entertainment.</p>
+</div>
+
+<style>
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(640px,calc(100vw - 32px));padding:18px}
+dialog::backdrop{background:#000a}
+dialog textarea{width:100%;height:280px;background:#120e0b;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:13px/1.4 ui-monospace,monospace;padding:10px}
+dialog .act{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+#msg,#sMsg{color:var(--ok);font-size:14px;margin-right:auto;align-self:center}
+.simg{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+.simg img{display:block;width:100%;height:auto}
+.sharebar{display:flex;justify-content:flex-end;margin:0 0 12px}
+.card .slot{flex:none;width:26px;font-size:12px;color:var(--mute);font-weight:700}
+.card .rs{display:block;font-size:12px;color:var(--mute);text-align:right;font-weight:400}
+.bon{margin-top:10px;font-size:14px;color:var(--mute)}
+.bon b{color:var(--gold)}
+.card ul.bl{margin-top:4px;gap:2px}
+.card ul.bl li{font-size:13px;color:var(--mute);opacity:.6}
+.card ul.bl li.on{color:var(--ok);opacity:1}
+.card ul.bl li span{flex:none;width:30px;font-weight:700}
+.ahead{display:flex;gap:12px;align-items:center}
+.ahead h2{font-size:22px}
+.aform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0 10px}
+.aform select{width:100%}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--ember)}
+.aval{margin:6px 0 0;color:var(--gold);font-weight:700}
+</style>
+<dialog id="aDlg" aria-labelledby="aTitle"><div class="ahead"><span id="aIco"></span><div><h2 id="aTitle"></h2><span class="mute" id="aSub"></span></div></div>
+<div class="aform">
+<label class="sm">Rango<select id="aRank"></select></label>
+<label class="sm">Progreso<select id="aPct"></select></label>
+<label class="sm" id="aQualL">Calidad<select id="aQual"></select></label>
+<div class="sm">Cantidad<div class="qty"><button type="button" id="aMinus" aria-label="Una menos">−</button><span class="num" id="aQty">1</span><button type="button" id="aPlus" aria-label="Una más">+</button></div></div>
+<div class="sm">Estado<div class="tabs" role="group" aria-label="Estado"><button type="button" id="aAct" aria-pressed="true">Activa</button><button type="button" id="aInact" aria-pressed="false">Inactiva</button></div></div>
+</div>
+<label class="chk"><input type="checkbox" id="aKeep"> Conservar su poder (no sugerir extraerlo)</label>
+<p class="aval" id="aVal"></p>
+<div class="act"><button type="button" id="aCancel">Cancelar</button><button type="button" id="aOk" class="pri">Añadir al inventario</button></div></dialog>
+<dialog id="sDlg" aria-label="Imagen del reparto"><h2>Reparto de gemas</h2><div class="simg"><img id="sImg" alt="Imagen con el reparto de gemas calculado"></div><div class="act"><span id="sMsg"></span><button id="sShare" class="pri">Compartir</button><button id="sDown">Descargar</button><button id="sCopy">Copiar</button><button id="sClose">Cerrar</button></div></dialog>
+<dialog id="dlg"><h2 id="dTitle"></h2><p class="mute" id="dHelp"></p><textarea id="dText" aria-label="JSON"></textarea><div class="act"><span id="msg"></span><button id="dCopy">Copiar</button><button id="dLoad" class="pri">Cargar</button><button id="dClose">Cerrar</button></div></dialog>
+
+<script>
+{
+const RULES={2:{base:4,step:15,power:[0,5,20,45,65,150,235,340,490,685],copies:[0,0,0,1,3,8,13,19,28,40]},5:{base:32,step:60,power:[0,50,125,225,475,850,1575,2300,3375,4450],copies:[0,0,1,2,7,13,25,37,55,73]}};
+const G5=["Enigma Latera","Hellbound Desire","Leviathan Tomb","Fated Trail","Haunt Coil","Blood Floe","Colossus Engine","Golden Firmament","Wulfheort","Stormvault","Hilt of Many Realms","Roiling Consequence","Maw of the Deep","Void Spark","Spiteful Blood","Starfire Shard","Gloom Cask","Zwenson's Haunting","Hellfire Fragment","Bottled Hope","Echoing Shade","Concentrated Will","Blood-Soaked Jade","Blessing of the Worthy","Seeping Bile","Howler's Call","Frozen Heart","Chip of Stoned Flesh","Phoenix Ashes"];
+const G2=["Prong Crag","Necroplasmic Totem","Seething Polestar","The Jolted Eye","Baneboil","The Crucible","Tundra Blight","War Herald","Rampart Torch","Fading Nostrum","Manaflux","Stubborn Oracle","Specter Glass","Crimson Behelit","Mercy's Harvest","Mourneskull","Cold Confidant","Mossthorn","Grim Rhythm","Tear of the Comet","Igneous Scorn","Viper's Bite","Mother's Lament","Ironbane","Kir Sling","The Abiding Curse","Pain Clasp","Volatility Shard","Fervent Fang","Lightning Core","Cutthroat's Grin","Unity Crystal","Battleguard","Bloody Reach","The Hunger","Follower's Burden","Power & Command"];
+const AW={"Blessing of the Worthy": [["The Hunger", 2], ["Follower's Burden", 2], ["Battleguard", 2], ["Blood-Soaked Jade", 5], ["Seeping Bile", 5]], "Blood Floe": [["Mercy's Harvest", 2], ["Mossthorn", 2], ["Cold Confidant", 2], ["Starfire Shard", 5], ["Gloom Cask", 5]], "Blood-Soaked Jade": [["Unity Crystal", 2], ["Cutthroat's Grin", 2], ["Lightning Core", 2], ["Zwenson's Haunting", 5], ["Echoing Shade", 5]], "Bottled Hope": [["Lightning Core", 2], ["Power & Command", 2], ["The Hunger", 2], ["Howler's Call", 5], ["Blessing of the Worthy", 5]], "Chip of Stoned Flesh": [["Follower's Burden", 2], ["Unity Crystal", 2], ["Cutthroat's Grin", 2], ["Phoenix Ashes", 5], ["Seeping Bile", 5]], "Colossus Engine": [["Mossthorn", 2], ["Mother's Lament", 2], ["Ironbane", 2], ["Maw of the Deep", 5], ["Void Spark", 5]], "Concentrated Will": [["Kir Sling", 2], ["Bloody Reach", 2], ["Volatility Shard", 2], ["Hellfire Fragment", 5], ["Frozen Heart", 5]], "Echoing Shade": [["Battleguard", 2], ["Unity Crystal", 2], ["Cutthroat's Grin", 2], ["Chip of Stoned Flesh", 5], ["Bottled Hope", 5]], "Enigma Latera": [["Tundra Blight", 2], ["Fading Nostrum", 2], ["Stubborn Oracle", 2], ["Fated Trail", 5], ["Void Spark", 5]], "Fated Trail": [["Ironbane", 2], ["Mercy's Harvest", 2], ["Specter Glass", 2], ["Blessing of the Worthy", 5], ["Maw of the Deep", 5]], "Frozen Heart": [["Follower's Burden", 2], ["Battleguard", 2], ["The Abiding Curse", 2], ["Zwenson's Haunting", 5], ["Blessing of the Worthy", 5]], "Gloom Cask": [["Follower's Burden", 2], ["Power & Command", 2], ["The Abiding Curse", 2], ["Phoenix Ashes", 5], ["Chip of Stoned Flesh", 5]], "Golden Firmament": [["Tear of the Comet", 2], ["Viper's Bite", 2], ["Mother's Lament", 2], ["Spiteful Blood", 5], ["Starfire Shard", 5]], "Haunt Coil": [["Specter Glass", 2], ["Viper's Bite", 2], ["Igneous Scorn", 2], ["Seeping Bile", 5], ["Spiteful Blood", 5]], "Hellbound Desire": [["Mercy's Harvest", 2], ["Specter Glass", 2], ["Igneous Scorn", 2], ["Echoing Shade", 5], ["Void Spark", 5]], "Hellfire Fragment": [["Kir Sling", 2], ["The Abiding Curse", 2], ["Volatility Shard", 2], ["Concentrated Will", 5], ["Frozen Heart", 5]], "Hilt of Many Realms": [["Lightning Core", 2], ["Ironbane", 2], ["Pain Clasp", 2], ["Gloom Cask", 5], ["Blood-Soaked Jade", 5]], "Howler's Call": [["Bloody Reach", 2], ["Battleguard", 2], ["Unity Crystal", 2], ["Zwenson's Haunting", 5], ["Phoenix Ashes", 5]], "Leviathan Tomb": [["The Hunger", 2], ["Stubborn Oracle", 2], ["Fading Nostrum", 2], ["Wulfheort", 5], ["Golden Firmament", 5]], "Maw of the Deep": [["Battleguard", 2], ["The Hunger", 2], ["Pain Clasp", 2], ["Hellfire Fragment", 5], ["Concentrated Will", 5]], "Phoenix Ashes": [["Power & Command", 2], ["The Hunger", 2], ["Bloody Reach", 2], ["Chip of Stoned Flesh", 5], ["Howler's Call", 5]], "Roiling Consequence": [["Pain Clasp", 2], ["Cutthroat's Grin", 2], ["Bloody Reach", 2], ["Bottled Hope", 5], ["Gloom Cask", 5]], "Seeping Bile": [["Cutthroat's Grin", 2], ["Lightning Core", 2], ["Power & Command", 2], ["Blessing of the Worthy", 5], ["Bottled Hope", 5]], "Spiteful Blood": [["Battleguard", 2], ["Bloody Reach", 2], ["Kir Sling", 2], ["Echoing Shade", 5], ["Frozen Heart", 5]], "Starfire Shard": [["Kir Sling", 2], ["Lightning Core", 2], ["Volatility Shard", 2], ["Hellfire Fragment", 5], ["Concentrated Will", 5]], "Stormvault": [["Viper's Bite", 2], ["Mother's Lament", 2], ["Ironbane", 2], ["Spiteful Blood", 5], ["Starfire Shard", 5]], "Void Spark": [["Pain Clasp", 2], ["The Abiding Curse", 2], ["Volatility Shard", 2], ["Howler's Call", 5], ["Bottled Hope", 5]], "Wulfheort": [["Ironbane", 2], ["Pain Clasp", 2], ["Igneous Scorn", 2], ["Maw of the Deep", 5], ["Void Spark", 5]], "Zwenson's Haunting": [["The Hunger", 2], ["Unity Crystal", 2], ["Lightning Core", 2], ["Blood-Soaked Jade", 5], ["Echoing Shade", 5]]};
+const KEY="gemplanner.v2",KEY1="gemplanner.v1";
+const QM={2:10,3:10,4:10.5,5:11};
+const MRES={2:[30,110,190,280,370,460,550,640,730,820],3:[60,140,230,320,410,500,590,680,770,860],4:[90,180,270,360,450,540,630,720,810,900],5:[100,200,300,400,500,600,700,800,900,1000]};
+const BT=[20,40,60,160,260];
+const BON={"Blessing of the Worthy": [3526, 3528, 3529, 3508, 3506], "Blood Floe": [3503, 3504, 3515, 3521, 3520], "Blood-Soaked Jade": [3503, 3504, 3515, 3521, 3520], "Bottled Hope": [3526, 3528, 3529, 3539, 3538], "Chip of Stoned Flesh": [3528, 3523, 3529, 3516, 3506], "Colossus Engine": [3503, 3504, 3515, 3521, 3520], "Concentrated Will": [3503, 3504, 3515, 3521, 3520], "Echoing Shade": [3526, 3528, 3529, 3539, 3538], "Enigma Latera": [3503, 3504, 3515, 3521, 3520], "Fated Trail": [3503, 3504, 3515, 3521, 3520], "Frozen Heart": [3526, 3528, 3529, 3508, 3506], "Gloom Cask": [3503, 3504, 3515, 3521, 3520], "Golden Firmament": [3503, 3504, 3515, 3521, 3520], "Haunt Coil": [3526, 3528, 3529, 3508, 3506], "Hellbound Desire": [3503, 3504, 3515, 3521, 3520], "Hellfire Fragment": [3503, 3504, 3515, 3521, 3520], "Hilt of Many Realms": [3503, 3504, 3515, 3521, 3520], "Howler's Call": [3503, 3504, 3515, 3521, 3520], "Leviathan Tomb": [3503, 3504, 3515, 3521, 3520], "Maw of the Deep": [3503, 3504, 3515, 3521, 3520], "Phoenix Ashes": [3526, 3528, 3529, 3508, 3506], "Roiling Consequence": [3503, 3504, 3515, 3521, 3520], "Seeping Bile": [3503, 3504, 3515, 3521, 3520], "Spiteful Blood": [3526, 3528, 3529, 3539, 3538], "Starfire Shard": [3503, 3504, 3515, 3521, 3520], "Stormvault": [3503, 3504, 3515, 3521, 3520], "Void Spark": [3503, 3504, 3515, 3521, 3520], "Wulfheort": [3503, 3504, 3515, 3521, 3520], "Zwenson's Haunting": [3503, 3504, 3515, 3521, 3520]};
+const BD={"3503": ["Daño del ataque principal +3%", "Primary Attack damage increased by 3%"], "3504": ["Daño de habilidades +2%", "Skill damage increased by 2%"], "3506": ["Daño recibido −1%", "Damage taken reduced by 1%"], "3508": ["Daño recibido de enemigos cercanos −2%", "Damage taken from nearby enemies decreased by 2%"], "3515": ["Daño infligido +1% por miembro del grupo", "Damage done increased by 1% per party member"], "3516": ["Velocidad de ataque +2%", "Attack Speed increased by 2%"], "3520": ["Daño +4% a enemigos con menos del 30% de vida", "Damage increased 4% to enemies below 30% Life"], "3521": ["Daño +5% a enemigos con la vida al máximo", "Damage to full Life enemies increased by 5%"], "3523": ["Daño +5% a enemigos con pérdida de control", "Damage done to enemies suffering loss of control increased by 5%"], "3526": ["Daño recibido en movimiento −3%", "Damage taken while moving decreased by 3%"], "3528": ["Daño recibido con pérdida de control −4%", "Damage taken while suffering loss of control decreased by 4%"], "3529": ["Probabilidad de bloqueo +2%", "Block Chance increased by 2%"], "3538": ["Daño de tus invocaciones +4%", "Damage done by your summons increased by 4%"], "3539": ["Daño recibido por tus invocaciones −4%", "Damage taken by your summons decreased by 4%"], "3540": ["Daño +4% a enemigos con escudo", "Damage done to shielded enemies increased by 4%"]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const steps=(s,r)=>r>=10?0:RULES[s].copies[r]-RULES[s].copies[r-1];
+const perStep=(s,r)=>{const c=steps(s,r);return c<2?0:(s===5&&r===5?16:Math.floor(200/c)/2)};
+const kFromPct=(s,r,p)=>{const c=steps(s,r),p1=perStep(s,r);return c>1&&p&&p1?Math.min(c-1,Math.round(p/p1)):0};
+const pct=(s,r,k)=>k?Math.floor(perStep(s,r)*k):0;
+const mainRes=(q,r,k)=>{const T=MRES[q]||MRES[2],b=T[r-1];return r>=10||!k?b:b+Math.floor((T[r]-b)*pct(5,r,k)/100)};
+const sockRes=(s,q,r)=>Math.ceil((s===5?QM[q]||10:2)*r);
+const bdesc=id=>{const d=BD[id];return d?d[lang==="es"?0:1]:""};
+const qOpts=q=>[2,3,4,5].map(v=>`<option value="${v}"${v===q?" selected":""}>Calidad ${v}/5</option>`).join("");
+const need=(s,r,k)=>RULES[s].power[r-1]+k*RULES[s].step;
+const gives=(s,r,k)=>{const R=RULES[s];return R.power[r-1]+R.base*(R.copies[r-1]+1)+k*(R.base+R.step)};
+const slots=r=>({2:Math.max(0,Math.min(3,r-2)),5:r>=7?2:r>=6?1:0});
+const fmt=n=>n.toLocaleString("es-ES");
+let uid=1;
+let st,tab=5;
+function sample(){return{mains:[],inv:[],custom:{2:[],5:[]},pool:0}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function load(){try{let d=JSON.parse(localStorage.getItem(KEY));if(!d)d=JSON.parse(localStorage.getItem(KEY1));if(d){d.mains=(d.mains||[]).map(m=>({q:2,...m}));(d.inv||[]).forEach(g=>{if(g.stars===5&&!g.q)g.q=2})}if(d&&d.mains&&d.inv){d.custom=d.custom||{2:[],5:[]};d.pool=d.pool||0;d.inv.forEach(g=>{uid=Math.max(uid,g.id+1);if(g.on===undefined)g.on=true});return d}}catch(e){}return sample()}
+st=load();
+const ES={"Blood-Soaked Jade": "Jade Ensangrentado", "Phoenix Ashes": "Cenizas de Fénix", "Bottled Hope": "Esperanza Embotellada", "Chip of Stoned Flesh": "Esquirla de Carne Pétrea", "Echoing Shade": "Sombra Expansiva", "Howler's Call": "Llamado del Aullador", "Seeping Bile": "Bilis Supurante", "Zwenson's Haunting": "Tormento de Zwenson", "Blessing of the Worthy": "Bendición de los Valientes", "Frozen Heart": "Corazón Gélido", "Hellfire Fragment": "Fragmento de Fuego Infernal", "Concentrated Will": "Voluntad Concentrada", "Gloom Cask": "Tonel Lóbrego", "Starfire Shard": "Fragmento de Fuego Estelar", "Void Spark": "Chispa del Vacío", "Spiteful Blood": "Sangre Maliciosa", "Maw of the Deep": "Fauces de las Profundidades", "Roiling Consequence": "Consecuencia Caótica", "Hilt of Many Realms": "Empuñadura de Muchos Reinos", "Stormvault": "Refugio de Tormenta", "Wulfheort": "Corazón Licántropo", "Golden Firmament": "Firmamento Dorado", "Colossus Engine": "Motor Colosal", "Blood Floe": "Flujo Sanguíneo", "Haunt Coil": "Espiral Embrujada", "Fated Trail": "Sendero Destinado", "Enigma Latera": "Enigma de Latera", "Hellbound Desire": "Deseo Infernal", "Leviathan Tomb": "Tumba de Leviatán", "Battleguard": "Guardia de Batalla", "Bloody Reach": "Mano de Sangre", "Cutthroat's Grin": "Sonrisa del Degollador", "Follower's Burden": "Carga del Seguidor", "Lightning Core": "Núcleo de Rayo", "Power & Command": "Poder y Mando", "The Hunger": "El Hambre", "Unity Crystal": "Cristal de Unidad", "Fervent Fang": "Colmillo Ferviente", "The Abiding Curse": "La Maldición Permanente", "Volatility Shard": "Esquirla de Volatilidad", "Kir Sling": "Honda de Kir", "Pain Clasp": "Apretón de Dolor", "Ironbane": "Flagelo Férreo", "Mother's Lament": "Lamento de la Madre", "Viper's Bite": "Mordedura de la Víbora", "Igneous Scorn": "Desprecio Ígneo", "Grim Rhythm": "Ritmo Siniestro", "Tear of the Comet": "Resplandor del Cometa", "Mossthorn": "Espinazos", "Cold Confidant": "Confidente Impasible", "Mourneskull": "Craneoliente", "Mercy's Harvest": "Cosecha de Misericordia", "Specter Glass": "Cristal Espectral", "Crimson Behelit": "Behelit Escarlata", "Stubborn Oracle": "Oráculo Obstinado", "Manaflux": "Flujo de Mana", "Fading Nostrum": "Panacea Evanescente", "Rampart Torch": "Pira del Bastión", "Tundra Blight": "Plaga de la Tundra", "The Crucible": "Crisol", "Baneboil": "Hervor Apestado", "The Jolted Eye": "Ojo Sacudido", "Prong Crag": "Peñasco Dentado", "Necroplasmic Totem": "Tótem Necroplásmico"};
+let lang="es";try{lang=localStorage.getItem("gemplanner.lang")||"es"}catch(e){}
+const N=n=>lang==="es"&&ES[n]||n;
+const NN=n=>ES[n]?`${esc(N(n))}<small class="en">${esc(lang==="es"?n:ES[n])}</small>`:esc(n);
+const fold=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const hit=(n,q)=>!q||fold(n).includes(q)||fold(N(n)).includes(q);
+const all=s=>[...(s===5?G5:G2),...st.custom[s]].sort((a,b)=>N(a).localeCompare(N(b),"es"));
+
+const ICO={"Blood-Soaked Jade": "blood-soaked-jade", "Phoenix Ashes": "phoenix-ashes", "Bottled Hope": "bottled-hope", "Chip of Stoned Flesh": "chip-of-stoned-flesh", "Echoing Shade": "echoing-shade", "Howler's Call": "howlers-call", "Seeping Bile": "seeping-bile", "Zwenson's Haunting": "zwensons-haunting", "Blessing of the Worthy": "blessing-of-the-worthy", "Frozen Heart": "frozen-heart", "Hellfire Fragment": "hellfire-fragment", "Concentrated Will": "concentrated-will", "Gloom Cask": "gloom-cask", "Starfire Shard": "starfire-shard", "Void Spark": "void-spark", "Spiteful Blood": "spiteful-blood", "Maw of the Deep": "maw-of-the-deep", "Roiling Consequence": "roiling-consequence", "Hilt of Many Realms": "hilt-of-many-realms", "Stormvault": "stormvault", "Wulfheort": "wulfheort", "Golden Firmament": "golden-firmament", "Colossus Engine": "colossus-engine", "Blood Floe": "blood-floe", "Haunt Coil": "haunt-coil", "Fated Trail": "fated-trail", "Enigma Latera": "enigma-latera", "Hellbound Desire": "hellbound-desire", "Leviathan Tomb": "leviathan-tomb", "Battleguard": "battleguard", "Bloody Reach": "bloody-reach", "Cutthroat's Grin": "cutthroats-grin", "Follower's Burden": "followers-burden", "Lightning Core": "lightning-core", "Power & Command": "power-command", "The Hunger": "the-hunger", "Unity Crystal": "unity-crystal", "Fervent Fang": "fervent-fang", "The Abiding Curse": "the-abiding-curse", "Volatility Shard": "volatility-shard", "Kir Sling": "kir-sling", "Pain Clasp": "pain-clasp", "Ironbane": "ironbane", "Mother's Lament": "mothers-lament", "Viper's Bite": "vipers-bite", "Igneous Scorn": "igneous-scorn", "Grim Rhythm": "grim-rhythm", "Tear of the Comet": "tear-of-the-comet", "Mossthorn": "mossthorn", "Cold Confidant": "cold-confidant", "Mourneskull": "mourneskull", "Mercy's Harvest": "mercys-harvest", "Specter Glass": "specter-glass", "Crimson Behelit": "crimson-behelit", "Stubborn Oracle": "stubborn-oracle", "Manaflux": "manaflux", "Fading Nostrum": "fading-nostrum", "Rampart Torch": "rampart-torch", "Tundra Blight": "tundra-blight", "The Crucible": "the-crucible", "Baneboil": "baneboil", "The Jolted Eye": "the-jolted-eye", "Prong Crag": "prong-crag", "Necroplasmic Totem": "necroplasmic-totem"};
+function icon(name,s,size){if(ICO[name])return `<img class="ico" src="icons/${ICO[name]}.webp" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`;let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;
+ const a=`hsl(${h} 70% 58%)`,b=`hsl(${h} 70% 28%)`,id="g"+Math.abs(h)+s+size;
+ return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><polygon points="20,2 36,14 30,37 10,37 4,14" fill="url(#${id})" stroke="${s===5?"#e8c26a":"#a8987f"}" stroke-width="1.5"/><polygon points="20,2 26,15 20,22 14,15" fill="#fff" opacity=".28"/><polygon points="4,14 14,15 10,37" fill="#000" opacity=".22"/></svg>`}
+function rankOpts(r){let o="";for(let i=1;i<=10;i++)o+=`<option value="${i}"${i===r?" selected":""}>Rango ${i}</option>`;return o}
+function pctOpts(s,r,k){const c=steps(s,r);if(c<2)return `<option value="0">0%</option>`;let o="";for(let i=0;i<c;i++)o+=`<option value="${i}"${i===k?" selected":""}>${pct(s,r,i)}% · ${i}/${c}</option>`;return o}
+const reqBy=(name,s)=>st.mains.filter(m=>(AW[m.name]||[]).some(([n,x])=>n===name&&x===s)).map(m=>m.name);
+
+function renderStats(){
+ const nd=st.mains.reduce((a,m)=>a+need(5,m.rank,m.k),0);
+ const units=st.inv.flatMap(g=>Array(g.qty).fill(g));
+ const gv=units.filter(g=>g.on).reduce((a,g)=>a+gives(g.stars,g.rank,g.k),0),off=units.filter(g=>!g.on).length;
+ const sl={2:0,5:0};let unk=0;st.mains.forEach(m=>{const x=slots(m.rank);if(x){sl[2]+=x[2];sl[5]+=x[5]}else unk++});
+ const c5=units.filter(g=>g.stars===5).length,c2=units.length-c5;
+ $("stats").innerHTML=`<div class="stat"><b class="num">${st.mains.length}/8</b><span>Principales</span></div>
+ <div class="stat"><b class="num">${fmt(nd)}</b><span>Poder para activarlas</span></div>
+ <div class="stat ${gv<nd?"warn":""}"><b class="num">${fmt(gv)}</b><span>Poder en gemas activas${off?` · ${off} inactivas`:""}</span></div>
+ <div class="stat"><b class="num">${c5} / ${sl[5]}</b><span>Gemas 5★ / huecos 5★</span></div>
+ <div class="stat"><b class="num">${c2} / ${sl[2]}</b><span>Gemas 2★ / huecos 2★${unk?` · ${unk} sin datos`:""}</span></div>`}
+
+function renderBoard(){
+ let h=st.mains.map((m,i)=>{const sl=slots(m.rank);const aw=AW[m.name];
+  return `<div class="sock">${icon(m.name,5,52)}<div><div class="nm">${NN(m.name)}</div><div class="mute" style="font-size:14px">Huecos abiertos: ${sl[2]}×2★ · ${sl[5]}×5★</div></div><button class="x" data-rm="${i}" aria-label="Quitar ${esc(N(m.name))}">✕</button>
+  <div class="ctl"><label class="sm">Rango<select data-mr="${i}">${rankOpts(m.rank)}</select></label><label class="sm">Progreso<select data-mk="${i}"${steps(5,m.rank)<2?" disabled":""}>${pctOpts(5,m.rank,m.k)}</select></label><label class="sm">Calidad<select data-mq="${i}">${qOpts(m.q)}</select></label></div>
+  <div class="ft"><span>Para activar <b class="num">${fmt(need(5,m.rank,m.k))}</b></span><span>Resonancia <b class="num">${fmt(mainRes(m.q,m.rank,m.k))}</b></span></div></div>`}).join("");
+ for(let i=st.mains.length;i<8;i++)h+=`<div class="sock empty">Hueco libre: elige una gema 5★ del catálogo</div>`;
+ $("board").innerHTML=h;$("mainCount").textContent=`${st.mains.length} de 8 elegidas`}
+
+function renderCatMain(){
+ const q=fold($("qMain").value.trim()),full=st.mains.length>=8;
+ $("catMain").innerHTML=all(5).filter(n=>hit(n,q)).map(n=>{const on=st.mains.some(m=>m.name===n);
+  return `<div class="gem${on?" on":""}">${icon(n,5,44)}<div class="nm">${NN(n)}${AW[n]?"":"<small>Requeridas sin datos</small>"}</div><button data-main="${esc(n)}"${!on&&full?" disabled":""}>${on?"Quitar":"Elegir"}</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
+
+function renderCatInv(){
+ const q=fold($("qInv").value.trim());
+ $("catInv").innerHTML=all(tab).filter(n=>hit(n,q)).map(n=>{const have=st.inv.filter(g=>g.name===n&&g.stars===tab).reduce((a,g)=>a+g.qty,0),r=reqBy(n,tab);
+  return `<div class="gem${have?" on":""}">${icon(n,tab,44)}<div class="nm">${NN(n)}<small>${have?`Tienes ${have}`:""}${have&&r.length?" · ":""}${r.length?`Requerida por ${r.length}`:""}</small></div><button data-add="${esc(n)}" aria-label="Añadir ${esc(n)}">Añadir</button></div>`}).join("")||`<p class="mute">Ninguna gema coincide.</p>`}
+
+function renderInv(){
+ const rows=[5,2].map(s=>{const list=st.inv.filter(g=>g.stars===s);
+  if(!list.length)return `<h3 class="group">${s}★</h3><p class="mute">Aún no has añadido gemas ${s}★.</p>`;
+  return `<h3 class="group">${s}★ · ${list.reduce((a,g)=>a+g.qty,0)} gemas</h3>`+list.map(g=>{const r=reqBy(g.name,s);
+   return `<div class="row${g.on?"":" off"}${g.keep?" kept":""}">${icon(g.name,s,40)}<div class="nm">${NN(g.name)}${r.length?`<span class="req">Requerida por ${esc(r.map(N).join(", "))}</span>`:""}</div>
+   <select class="rk" data-ir="${g.id}" aria-label="Rango">${rankOpts(g.rank)}</select><select class="pc" data-ik="${g.id}" aria-label="Progreso"${steps(s,g.rank)<2?" disabled":""}>${pctOpts(s,g.rank,g.k)}</select>${s===5?`<select class="ql" data-iq="${g.id}" aria-label="Calidad">${qOpts(g.q||2)}</select>`:`<span class="ql"></span>`}
+   <div class="qty"><button data-q="${g.id}" data-d="-1" aria-label="Una menos">−</button><span class="num">${g.qty}</span><button data-q="${g.id}" data-d="1" aria-label="Una más">+</button></div>
+   <div class="val num" title="Poder que aporta cada una al incrustarla">${fmt(gives(s,g.rank,g.k))}${g.qty>1?`<br><small class="mute">×${g.qty} = ${fmt(gives(s,g.rank,g.k)*g.qty)}</small>`:""}<br><small class="mute">+${sockRes(s,g.q,g.rank)} res</small>${g.on?"":`<br><small class="mute">activar ${fmt(need(s,g.rank,g.k))}</small>`}</div>
+   <button class="keep" data-keep="${g.id}" aria-pressed="${!!g.keep}" title="No sugerir extraer su poder" aria-label="Conservar el poder de ${esc(N(g.name))}"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8" rx="2" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>${g.keep?"Conservada":"Conservar"}</button>
+   <button class="stt" data-on="${g.id}" aria-pressed="${g.on}" aria-label="Cambiar estado de ${esc(N(g.name))}">${g.on?"Activa":"Inactiva"}</button>
+   <button class="x" data-del="${g.id}" aria-label="Eliminar ${esc(N(g.name))}">✕</button></div>`}).join("")}).join("");
+ $("inv").innerHTML=rows;
+ const n=st.inv.reduce((a,g)=>a+g.qty,0);$("invCount").textContent=`${n} gemas en tu inventario`}
+
+function render(){renderStats();renderBoard();renderCatMain();renderCatInv();renderInv();renderResult();save()}
+const find=id=>st.inv.find(g=>g.id===+id);
+
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+ if(d.main!==undefined){const i=st.mains.findIndex(m=>m.name===d.main);if(i>=0)st.mains.splice(i,1);else if(st.mains.length<8)st.mains.push({name:d.main,rank:6,k:0,q:2});render()}
+ else if(d.rm!==undefined){st.mains.splice(+d.rm,1);render()}
+ else if(d.add!==undefined){openAdd(d.add,tab)}
+ else if(d.on!==undefined){const g=find(d.on);g.on=!g.on;render()}
+ else if(d.keep!==undefined){const g=find(d.keep);g.keep=!g.keep;render()}
+ else if(d.q!==undefined){const g=find(d.q);g.qty=Math.max(1,g.qty+ +d.d);render()}
+ else if(d.del!==undefined){st.inv=st.inv.filter(g=>g.id!==+d.del);render()}});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.mr!==undefined){const m=st.mains[+d.mr];m.rank=+t.value;m.k=0}
+ else if(d.mk!==undefined)st.mains[+d.mk].k=+t.value;
+ else if(d.mq!==undefined)st.mains[+d.mq].q=+t.value;
+ else if(d.iq!==undefined)find(d.iq).q=+t.value;
+ else if(d.ir!==undefined){const g=find(d.ir);g.rank=+t.value;g.k=0}
+ else if(d.ik!==undefined)find(d.ik).k=+t.value;
+ else return;render()});
+$("qMain").addEventListener("input",renderCatMain);
+$("pool").value=st.pool;$("pool").addEventListener("change",()=>{st.pool=Math.max(0,parseInt($("pool").value)||0);save();renderResult()});$("qInv").addEventListener("input",renderCatInv);
+const setTab=s=>{tab=s;$("t5").setAttribute("aria-pressed",s===5);$("t2").setAttribute("aria-pressed",s===2);renderCatInv()};
+const setLang=l=>{lang=l;try{localStorage.setItem("gemplanner.lang",l)}catch(e){}$("lES").setAttribute("aria-pressed",l==="es");$("lEN").setAttribute("aria-pressed",l==="en");render()};
+$("lES").onclick=()=>setLang("es");$("lEN").onclick=()=>setLang("en");$("lES").setAttribute("aria-pressed",lang==="es");$("lEN").setAttribute("aria-pressed",lang==="en");
+$("t5").onclick=()=>setTab(5);$("t2").onclick=()=>setTab(2);
+$("bNew").onclick=()=>{const n=$("newName").value.trim(),s=+$("newStars").value;if(!n)return;if(!all(s).some(x=>x.toLowerCase()===n.toLowerCase()))st.custom[s].push(n);$("newName").value="";setTab(s);$("qInv").value=n;render()};
+$("bClear").onclick=()=>{st={mains:[],inv:[],custom:st.custom,pool:0};$("pool").value=0;render()};
+
+function exportJSON(){return JSON.stringify({main_gems:st.mains.map(m=>({name:m.name,stars:5,quality:`${m.q}-of-5`,rank:m.rank,percent:pct(5,m.rank,m.k),resonance:mainRes(m.q,m.rank,m.k),gem_power_to_activate:need(5,m.rank,m.k),awakening_gems:(AW[m.name]||[]).map(([n,s])=>({name:n,stars:s}))})),
+ active_gems:st.inv.map(g=>({name:g.name,stars:g.stars,...(g.stars===5?{quality:`${g.q||2}-of-5`}:{}),rank:g.rank,percent:pct(g.stars,g.rank,g.k),quantity:g.qty,active:g.on,keep_power:!!g.keep,gem_power:gives(g.stars,g.rank,g.k)})),free_gem_power:st.pool},null,2)}
+let mode="";
+const parseQ=v=>{const n=parseInt(String(v||"2"));return n>=2&&n<=5?n:2};
+function open(m){mode=m;$("msg").textContent="";$("dTitle").textContent=m==="exp"?"Exportar inventario":"Importar inventario";
+ $("dHelp").textContent=m==="exp"?"Cópialo y guárdalo como JSON. Incluye la calidad de las gemas 5★.":"Pega un JSON con main_gems y active_gems (el formato de inventario.json).";
+ $("dText").value=m==="exp"?exportJSON():"";$("dCopy").hidden=m!=="exp";$("dLoad").hidden=m==="exp";$("dlg").showModal()}
+$("bExport").onclick=()=>open("exp");$("bImport").onclick=()=>open("imp");$("dClose").onclick=()=>$("dlg").close();
+$("dCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("dText").value);$("msg").textContent="Copiado"}catch(e){$("dText").select();$("msg").textContent="Selecciónalo y cópialo a mano"}};
+$("dLoad").onclick=()=>{try{const d=JSON.parse($("dText").value);const ok=r=>Number.isInteger(r)&&r>=1&&r<=10;
+ const mains=(d.main_gems||[]).filter(m=>m&&m.name&&ok(m.rank)).slice(0,8).map(m=>({name:String(m.name),rank:m.rank,q:parseQ(m.quality),k:kFromPct(5,m.rank,+m.percent||0)}));
+ const inv=(d.active_gems||[]).filter(g=>g&&g.name&&ok(g.rank)&&(g.stars===2||g.stars===5)).map(g=>({id:uid++,name:String(g.name),stars:g.stars,rank:g.rank,k:kFromPct(g.stars,g.rank,+g.percent||0),qty:Math.max(1,parseInt(g.quantity)||1),on:g.active!==false,keep:g.keep_power===true,...(g.stars===5?{q:parseQ(g.quality)}:{})}));
+ [...mains.map(m=>[m.name,5]),...inv.map(g=>[g.name,g.stars])].forEach(([n,s])=>{if(!all(s).includes(n))st.custom[s].push(n)});
+ st.mains=mains;st.inv=inv;st.pool=Math.max(0,parseInt(d.free_gem_power)||0);$("pool").value=st.pool;render();$("dlg").close()}catch(e){$("msg").style.color="var(--blood)";$("msg").textContent="El JSON no es válido"}};
+let last=null;
+const snap=()=>JSON.stringify([st.mains,st.inv,st.pool]);
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const UNL=[3,4,5,6,7];
+const mainInfo=m=>{const rec=AW[m.name]||[];const open=[0,1,2,3,4].filter(j=>m.rank>=UNL[j]).map(j=>({slot:j+1,stars:j<3?2:5,rec:rec[j]?rec[j][0]+"|"+rec[j][1]:null}));
+ return{name:m.name,rank:m.rank,q:m.q,pct:pct(5,m.rank,m.k),need:need(5,m.rank,m.k),mres:mainRes(m.q,m.rank,m.k),open,cap:slots(m.rank),bon:BON[m.name]||[]}};
+// Places gems in slots: each required gem in its own (unlocked) slot, the rest in free slots of its tier.
+function layout(mi,list){const out=[],used=new Set(),rest=[];
+ const sorted=[...list].sort((a,b)=>b.res-a.res);
+ for(const g of sorted){const key=g.name+"|"+g.stars;const s=mi.open.find(o=>o.rec===key&&!used.has(o.slot));if(s){used.add(s.slot);out.push({...g,slot:s.slot,req:true})}else rest.push(g)}
+ for(const g of rest){const s=mi.open.find(o=>o.stars===g.stars&&!used.has(o.slot));if(s){used.add(s.slot);out.push({...g,slot:s.slot,req:false})}else out.push({...g,slot:null,req:false})}
+ return out.sort((a,b)=>(a.slot||9)-(b.slot||9))}
+const bonusCount=p=>BT.filter(t=>p>=t).length;
+function solve(margin,pool){
+ const mains=st.mains.map(mainInfo);
+ const gems=st.inv.flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,q:g.stars===5?g.q||2:null,pct:pct(g.stars,g.rank,g.k),gives:gives(g.stars,g.rank,g.k),cost:need(g.stars,g.rank,g.k),res:sockRes(g.stars,g.q,g.rank),on:g.on,keep:!!g.keep})));
+ const n=mains.length,G=gems.length,X=-2,FREE=-1;
+ // Per main: 1) awakening bonuses unlocked 2) bonus progress (resonance of exact required gems) 3) total awakening resonance 4) margin.
+ const partOf=(i,mem)=>{const mi=mains[i];let t=0,ar=0;const best={};
+  for(const g of mem){const gm=gems[g];t+=gm.gives;ar+=gm.res;const key=gm.name+"|"+gm.stars;best[key]=Math.max(best[key]||0,gm.res)}
+  let prog=0;for(const o of mi.open)if(o.rec&&best[o.rec])prog+=best[o.rec];
+  const nd=mi.need,inf=Math.max(0,nd-t);
+  return{inf,c:-bonusCount(prog)*1e8-Math.min(prog,260)*1e4-ar*10+(t>=nd?Math.max(0,nd+margin-t)*2:0)}};
+ let best=Infinity,bestW=null;const R=rng(1);
+ if(n&&G)for(let run=0;run<45;run++){
+  const where=new Array(G).fill(FREE),mem=mains.map(()=>[]),used=mains.map(()=>({2:0,5:0}));
+  const part=mains.map((_,i)=>partOf(i,[]));
+  let pSum=part.reduce((a,p)=>a+p.c,0),I=part.reduce((a,p)=>a+p.inf,0),A=0,E=0;
+  // Global: activating every main comes first (never spend more power than is free or extracted); then extract little, spend little.
+  const total=()=>pSum+Math.max(0,A+I-pool-E)*1e10+E*2+(A+I);
+  const move=(g,d)=>{const s=where[g],gm=gems[g],k=gm.stars;
+   if(s>=0){mem[s].splice(mem[s].indexOf(g),1);used[s][k]--;if(!gm.on)A-=gm.cost}else if(s===X)E-=gm.cost;
+   if(d>=0){mem[d].push(g);used[d][k]++;if(!gm.on)A+=gm.cost}else if(d===X)E+=gm.cost;
+   where[g]=d;
+   for(const i of new Set([s,d]))if(i>=0){pSum-=part[i].c;I-=part[i].inf;part[i]=partOf(i,mem[i]);pSum+=part[i].c;I+=part[i].inf}};
+  const ok=(g,d)=>d===FREE||(d===X?gems[g].on&&!gems[g].keep:used[d][gems[g].stars]<mains[d].cap[gems[g].stars]);
+  let temp=3e8,cur=total();
+  for(let it=0;it<100000;it++){
+   const a=Math.floor(R()*G),old=where[a];let undo;
+   if(R()<.5){const d=Math.floor(R()*(n+2))-2;if(d===old||!ok(a,d))continue;undo=[[a,old]];move(a,d)}
+   else{const b=Math.floor(R()*G),o2=where[b];if(gems[a].stars!==gems[b].stars||old===o2)continue;
+    if((o2===X&&(!gems[a].on||gems[a].keep))||(old===X&&(!gems[b].on||gems[b].keep)))continue;
+    undo=[[a,old],[b,o2]];move(a,FREE);move(b,old);move(a,o2)}
+   const next=total(),delta=next-cur;
+   if(delta>0&&R()>=Math.exp(-delta/temp)){for(const[g]of undo)move(g,FREE);for(const[g,d]of undo)move(g,d)}
+   else{cur=next;if(cur<best){best=cur;bestW=where.slice()}}
+   temp=Math.max(1,temp*.99972)}}
+ bestW=bestW||new Array(G).fill(FREE);
+ const res=mains.map((m,i)=>{const list=layout(m,gems.filter((_,g)=>bestW[g]===i));
+  const total=list.reduce((a,g)=>a+g.gives,0),ares=list.reduce((a,g)=>a+g.res,0),prog=list.filter(g=>g.req).reduce((a,g)=>a+g.res,0);
+  return{...m,list,total,ares,tres:m.mres+ares,prog,bonuses:bonusCount(prog),infuse:Math.max(0,m.need-total),matched:list.filter(g=>g.req).length}});
+ const pick=st=>gems.filter((_,g)=>bestW[g]===st).sort((a,b)=>b.stars-a.stars||b.cost-a.cost);
+ const extracted=pick(X),unused=pick(FREE),activate=res.flatMap(r=>r.list.filter(g=>!g.on).map(g=>({...g,main:r.name})));
+ const E=extracted.reduce((a,g)=>a+g.cost,0),A=activate.reduce((a,g)=>a+g.cost,0),I=res.reduce((a,r)=>a+r.infuse,0);
+ return{res,margin,pool,extracted,unused,activate,E,A,I,avail:pool+E,spend:A+I,tres:res.reduce((a,r)=>a+r.tres,0),at:snap()}}
+
+function renderResult(){
+ const el=$("result");if(!last){el.innerHTML="";return}
+ const{res,unused,margin,extracted,activate,E,A,I,avail,spend,pool,tres}=last;
+ if(!res.length){el.innerHTML=`<p class="stale">Elige al menos una gema principal.</p>`;return}
+ const mt=res.reduce((a,r)=>a+r.matched,0),bn=res.reduce((a,r)=>a+r.bonuses,0),deficit=Math.max(0,spend-avail),act=deficit?res.filter(r=>!r.infuse).length:res.length;
+ const noSlots=res.filter(r=>r.rank<3).map(r=>N(r.name));
+ const gl=g=>`${esc(N(g.name))} <small>${g.stars}★${g.stars===5?` ${g.q}/5`:""} r${g.rank}${g.pct?` ${g.pct}%`:""}</small>`;
+ const step=(t,list,val,extra)=>list.length?`<div class="card"><h3>${t}</h3><ul>${list.map(g=>`<li>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}${extra?extra(g):""}</span><span class="num">${fmt(val(g))}</span></li>`).join("")}</ul></div>`:"";
+ const bl=r=>{const next=BT.find(t=>r.prog<t);const ids=r.bon;
+  return `<div class="bon"><b>Bonus ${r.bonuses}/5</b> · progreso ${r.prog}${next?` / ${next}`:""}</div>${ids.length?`<ul class="bl">${BT.map((t,j)=>`<li class="${r.prog>=t?"on":""}"><span>${t}</span>${esc(bdesc(ids[j]))}</li>`).join("")}</ul>`:""}`};
+ el.innerHTML=`${last.at!==snap()?`<p class="stale">Has cambiado datos después de calcular. Pulsa otra vez «Calcular reparto».</p>`:""}
+ <div class="sum"><div class="${act===res.length?"good":"bad"}"><b class="num">${act}/${res.length}</b><span>Principales activadas</span></div>
+ <div class="good"><b class="num">${bn}</b><span>Bonus de despertar activos</span></div>
+ <div><b class="num">${fmt(tres)}</b><span>Resonancia de las principales</span></div>
+ <div><b class="num">${mt}</b><span>Requeridas en su hueco</span></div>
+ <div><b class="num">${fmt(E)}</b><span>Poder a extraer (${extracted.length} gemas)</span></div>
+ <div class="${deficit?"bad":"good"}"><b class="num">${fmt(deficit?-deficit:avail-spend)}</b><span>${deficit?"Poder que te falta":"Poder sobrante"} · usas ${fmt(spend)} de ${fmt(avail)}</span></div></div>
+ <div class="sharebar"><button id="bShare" class="pri">Compartir como imagen</button></div>
+ ${noSlots.length?`<p class="stale">Sin huecos de despertar por debajo del rango 3: ${esc(noSlots.join(", "))}.</p>`:""}
+ ${extracted.length||activate.length||I?`<h3 class="group">Pasos previos</h3><div class="res" style="margin-top:10px">
+ ${step("1 · Extrae el poder de",extracted,g=>g.cost)}
+ ${step("2 · Activa antes de incrustar",activate,g=>g.cost,g=>` <small>→ ${esc(N(g.main))}</small>`)}
+ ${I?`<div class="card"><h3>3 · Infunde en las principales</h3><ul>${res.filter(r=>r.infuse).map(r=>`<li>${icon(r.name,5,22)}<span class="n">${esc(N(r.name))}</span><span class="num">${fmt(r.infuse)}</span></li>`).join("")}</ul><div class="ft2"><span>Poder libre ${fmt(pool)} + extraído ${fmt(E)}</span><span>Gastas <b class="num">${fmt(spend)}</b></span></div></div>`:""}
+ </div><h3 class="group">Gemas incrustadas</h3>`:""}
+ <div class="res" style="margin-top:10px">${res.map(r=>{const w=Math.min(100,r.total/Math.max(1,r.need)*100),mg=r.total-r.need;
+  return `<div class="card${r.infuse&&deficit?" short":""}"><h3>${icon(r.name,5,30)}${esc(N(r.name))}</h3>
+  <div class="meta">Rango ${r.rank} · ${r.q}/5${r.pct?` · ${r.pct}%`:""} · necesita <span class="num">${fmt(r.need)}</span> de poder</div>
+  <div class="meta">Resonancia <b class="num">${fmt(r.tres)}</b> <span class="num">(${fmt(r.mres)} + ${fmt(r.ares)})</span></div>
+  <div class="meter"><i style="width:${w}%"></i></div>
+  <ul>${r.list.map(g=>`<li><span class="slot">${g.slot?`H${g.slot}`:"–"}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}</span>${g.req?`<span class="tag">Requerida</span>`:""}${g.on?"":`<span class="tag" style="background:var(--gold)">Activar</span>`}<span class="num">${fmt(g.gives)}<small class="rs">+${g.res} res</small></span></li>`).join("")||`<li class="mute">Ninguna gema incrustada</li>`}</ul>
+  ${bl(r)}
+  <div class="ft2"><span>Poder <b class="num">${fmt(r.total)}</b></span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
+ <p class="unused">${unused.length?`Sin usar: ${unused.map(g=>`${esc(N(g.name))} ${g.stars}★${g.stars===5?` ${g.q}/5`:""} r${g.rank}${g.on?"":" (inactiva)"}`).join(", ")}.`:"Has usado todas las gemas."}</p>`}
+
+const imgCache={};
+const loadImg=src=>imgCache[src]||(imgCache[src]=new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src}));
+async function shareCanvas(){
+ const{res,extracted,activate,E,I,avail,spend}=last;
+ const C={bg:"#14100d",panel:"#1f1914",line:"#3a2e22",ink:"#efe4d4",mute:"#a8987f",ember:"#f08a2c",gold:"#e8c26a",ok:"#7fc66a",blood:"#d0453a"};
+ const W=1080,P=32,GAP=20,CW=(W-2*P-GAP)/2,ROW=58,HEAD=132,FOOT=54;
+ const F=(w,s,serif)=>`${w} ${s}px ${serif?"Cinzel, Georgia, serif":"'Alegreya Sans', system-ui, sans-serif"}`;
+ try{await document.fonts.ready}catch(e){}
+ const names=new Set(res.flatMap(r=>[r.name,...r.list.map(g=>g.name)]));
+ const icons={};await Promise.all([...names].map(async n=>{if(ICO[n])icons[n]=await loadImg(`icons/${ICO[n]}.webp`)}));
+ const pre=[];
+ if(extracted.length)pre.push(["Extraer poder de",extracted.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} (${fmt(g.cost)})`).join(" · ")]);
+ if(activate.length)pre.push(["Activar antes de incrustar",activate.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} → ${N(g.main)}`).join(" · ")]);
+ const cv=document.createElement("canvas"),x=cv.getContext("2d");
+ const wrap=(t,maxW,font)=>{x.font=font;const out=[];let line="";for(const w of t.split(" ")){const tr=line?line+" "+w:w;if(x.measureText(tr).width>maxW&&line){out.push(line);line=w}else line=tr}if(line)out.push(line);return out};
+ const preLines=pre.map(([h,t])=>[h,wrap(t,W-2*P-32,F(400,22))]);
+ const preH=preLines.length?24+preLines.reduce((a,[,l])=>a+34+l.length*30,0)+12:0;
+ const cardH=r=>HEAD+Math.max(1,r.list.length)*ROW+FOOT;
+ const rows=[];for(let i=0;i<res.length;i+=2)rows.push(Math.max(cardH(res[i]),res[i+1]?cardH(res[i+1]):0));
+ const TOP=150,H=TOP+preH+rows.reduce((a,h)=>a+h+GAP,0)+60;
+ cv.width=W;cv.height=H;
+ const rr=(X,Y,w,h,r,fill,stroke)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke()}};
+ const fit=(t,maxW)=>{if(x.measureText(t).width<=maxW)return t;while(t.length>1&&x.measureText(t+"…").width>maxW)t=t.slice(0,-1);return t+"…"};
+ const ico=(n,X,Y,s,stars)=>{if(icons[n])x.drawImage(icons[n],X,Y,s,s);else{x.beginPath();x.arc(X+s/2,Y+s/2,s/2.4,0,7);x.fillStyle=stars===5?C.gold:C.mute;x.fill()}};
+ x.fillStyle=C.bg;x.fillRect(0,0,W,H);
+ x.textBaseline="alphabetic";x.fillStyle=C.ember;x.font=F(700,42,1);x.fillText("Planificador de gemas v2",P,70);
+ const d=new Date();x.fillStyle=C.mute;x.font=F(400,24);
+ const def=Math.max(0,spend-avail);
+ x.fillText(fit(`${d.toLocaleDateString("es-ES")} · ${def?`faltan ${fmt(def)} de poder`:`${res.length}/${res.length} activadas`} · ${res.reduce((a,r)=>a+r.bonuses,0)} bonus · resonancia ${fmt(last.tres)} · infundir ${fmt(I)}${E?` · extraer ${fmt(E)}`:""}`,W-2*P),P,112);
+ let y=TOP;
+ if(preLines.length){rr(P,y,W-2*P,preH-12,14,C.panel,C.line);let yy=y+40;for(const[h,l]of preLines){x.fillStyle=C.gold;x.font=F(700,22);x.fillText(h,P+16,yy);yy+=32;x.fillStyle=C.ink;x.font=F(400,22);for(const t of l){x.fillText(t,P+16,yy);yy+=30}yy+=4}y+=preH}
+ res.forEach((r,i)=>{const X=P+(i%2)*(CW+GAP),Y=y+rows.slice(0,Math.floor(i/2)).reduce((a,h)=>a+h+GAP,0),h=cardH(r);
+  rr(X,Y,CW,h,16,C.panel,r.infuse&&spend>avail?C.blood:C.line);
+  ico(r.name,X+16,Y+14,44,5);x.fillStyle=C.ink;x.font=F(700,26);x.fillText(fit(N(r.name),CW-90),X+70,Y+46);
+  x.fillStyle=C.mute;x.font=F(400,19);x.fillText(fit(`Rango ${r.rank} · ${r.q}/5${r.pct?` · ${r.pct}%`:""} · necesita ${fmt(r.need)} de poder`,CW-32),X+16,Y+78);
+  x.fillStyle=C.gold;x.font=F(700,19);x.fillText(fit(`Resonancia ${fmt(r.tres)} · Bonus ${r.bonuses}/5 (${r.prog}) · requeridas ${r.matched}`,CW-32),X+16,Y+104);
+  rr(X+16,Y+116,CW-32,8,4,"#120e0b");rr(X+16,Y+116,Math.max(8,(CW-32)*Math.min(1,r.total/Math.max(1,r.need))),8,4,C.ember);
+  r.list.forEach((g,k)=>{const yy=Y+HEAD+k*ROW;ico(g.name,X+16,yy+8,38,g.stars);
+   x.font=F(700,19);const vw=x.measureText(fmt(g.gives)).width;x.fillStyle=C.ink;x.textAlign="right";x.fillText(fmt(g.gives),X+CW-16,yy+28);x.textAlign="left";
+   let right=X+CW-24-vw;
+   if(g.req||!g.on){const tag=g.req?"Requerida":"Activar";x.font=F(700,16);const tw=x.measureText(tag).width+14;right-=tw;rr(right,yy+10,tw,26,5,g.req?C.ok:C.gold);x.fillStyle="#10200b";x.fillText(tag,right+7,yy+29);right-=8}
+   const meta=` ${g.slot?"H"+g.slot+" · ":""}${g.stars}★${g.stars===5?" "+g.q+"/5":""} r${g.rank}${g.pct?" "+g.pct+"%":""} · ${g.res} res`;x.font=F(400,16);const mw=x.measureText(meta).width;
+   x.font=F(500,21);x.fillStyle=C.ink;x.fillText(fit(N(g.name),right-(X+62)),X+62,yy+24);
+   x.font=F(400,16);x.fillStyle=C.mute;x.fillText(fit(meta.trim(),right-(X+62)),X+62,yy+46)});
+  if(!r.list.length){x.fillStyle=C.mute;x.font=F(400,20);x.fillText("Ninguna gema incrustada",X+16,Y+HEAD+28)}
+  const fy=Y+h-20;x.strokeStyle=C.line;x.lineWidth=1;x.beginPath();x.moveTo(X+16,fy-30);x.lineTo(X+CW-16,fy-30);x.stroke();
+  x.fillStyle=C.ink;x.font=F(400,20);x.fillText("Total ",X+16,fy);x.font=F(700,20);x.fillText(fmt(r.total),X+16+x.measureText("Total  ").width,fy);
+  const mg=r.total-r.need,lab=r.infuse?"Infundir ":"Margen ",val=r.infuse?fmt(r.infuse):"+"+fmt(mg);
+  x.font=F(700,20);const vw2=x.measureText(val).width;x.fillStyle=r.infuse?C.gold:C.ok;x.textAlign="right";x.fillText(val,X+CW-16,fy);
+  x.fillStyle=C.ink;x.font=F(400,20);x.fillText(lab,X+CW-20-vw2,fy);x.textAlign="left"});
+ x.fillStyle=C.mute;x.font=F(400,18);x.fillText("Planificador de gemas · Diablo Immortal © Blizzard Entertainment",P,H-24);
+ return cv}
+
+let shareBlob=null,shareUrl=null;
+async function openShare(){
+ const b=$("bShare");if(b){b.disabled=true;b.textContent="Generando imagen…"}
+ try{const cv=await shareCanvas();shareBlob=await new Promise(r=>cv.toBlob(r,"image/png"));
+  if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl=URL.createObjectURL(shareBlob);
+  $("sImg").src=shareUrl;$("sMsg").textContent="";
+  const f=new File([shareBlob],"reparto-gemas.png",{type:"image/png"});
+  $("sShare").hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));
+  $("sDlg").showModal()}
+ catch(e){alertMsg("No se pudo generar la imagen")}
+ finally{if(b){b.disabled=false;b.textContent="Compartir como imagen"}}}
+const alertMsg=t=>{const p=$("result").querySelector(".stale.share")||Object.assign(document.createElement("p"),{className:"stale share"});p.textContent=t;$("result").prepend(p)};
+document.addEventListener("click",e=>{if(e.target.closest("#bShare"))openShare()});
+$("sClose").onclick=()=>$("sDlg").close();
+$("sShare").onclick=async()=>{try{await navigator.share({files:[new File([shareBlob],"reparto-gemas.png",{type:"image/png"})],title:"Reparto de gemas"});$("sMsg").textContent="Compartida"}catch(e){if(e.name!=="AbortError")$("sMsg").textContent="No se pudo compartir; mantén pulsada la imagen para guardarla"}};
+let dlNs=null;try{if(window.claude&&typeof window.claude.use==="function")window.claude.use("downloads").then(d=>{dlNs=d}).catch(()=>{})}catch(e){}
+$("sDown").onclick=async()=>{
+ if(dlNs){try{await dlNs.save({filename:"reparto-gemas.png",data:shareBlob});$("sMsg").textContent="Imagen guardada"}
+  catch(e){$("sMsg").textContent=e&&e.code==="declined"?"Descarga cancelada":"No se pudo descargar; mantén pulsada la imagen para guardarla"}return}
+ const a=document.createElement("a");a.href=shareUrl;a.download="reparto-gemas.png";document.body.append(a);a.click();a.remove();$("sMsg").textContent="Si no se descarga, mantén pulsada la imagen (o clic derecho) para guardarla"};
+$("sCopy").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":shareBlob})]);$("sMsg").textContent="Imagen copiada"}catch(e){$("sMsg").textContent="No se pudo copiar; mantén pulsada la imagen para guardarla"}};
+
+const lastAdd={2:{rank:1},5:{rank:1,q:2}};let adding=null;
+function addVal(){const a=adding;$("aVal").textContent=`Aporta ${fmt(gives(a.stars,a.rank,a.k))} de poder y ${sockRes(a.stars,a.q,a.rank)} de resonancia al incrustarla`+(a.on?"":` · activarla cuesta ${fmt(need(a.stars,a.rank,a.k))}`)+(a.qty>1?` · total ${fmt(gives(a.stars,a.rank,a.k)*a.qty)}`:"")}
+function addFill(){const a=adding;$("aRank").innerHTML=rankOpts(a.rank);$("aPct").innerHTML=pctOpts(a.stars,a.rank,a.k);$("aPct").disabled=steps(a.stars,a.rank)<2;$("aQty").textContent=a.qty;
+ $("aAct").setAttribute("aria-pressed",a.on);$("aInact").setAttribute("aria-pressed",!a.on);$("aKeep").checked=a.keep;$("aQual").innerHTML=qOpts(a.q);$("aQualL").hidden=a.stars!==5;addVal()}
+function openAdd(name,stars){adding={name,stars,rank:lastAdd[stars].rank,q:lastAdd[stars].q||2,k:0,qty:1,on:true,keep:false};
+ $("aIco").innerHTML=icon(name,stars,52);$("aTitle").textContent=N(name);$("aSub").textContent=`${stars}★${ES[name]?` · ${lang==="es"?name:ES[name]}`:""}`;addFill();$("aDlg").showModal();$("aRank").focus()}
+$("aRank").addEventListener("change",()=>{adding.rank=+$("aRank").value;adding.k=0;addFill()});
+$("aPct").addEventListener("change",()=>{adding.k=+$("aPct").value;addVal()});
+$("aMinus").onclick=()=>{adding.qty=Math.max(1,adding.qty-1);$("aQty").textContent=adding.qty;addVal()};
+$("aPlus").onclick=()=>{adding.qty++;$("aQty").textContent=adding.qty;addVal()};
+$("aAct").onclick=()=>{adding.on=true;addFill()};$("aInact").onclick=()=>{adding.on=false;addFill()};
+$("aKeep").addEventListener("change",()=>{adding.keep=$("aKeep").checked});
+$("aQual").addEventListener("change",()=>{adding.q=+$("aQual").value;addVal()});
+$("aCancel").onclick=()=>$("aDlg").close();
+$("aOk").onclick=()=>{const a=adding;lastAdd[a.stars]={rank:a.rank,q:a.q};st.inv.push({id:uid++,name:a.name,stars:a.stars,rank:a.rank,k:a.k,qty:a.qty,on:a.on,keep:a.keep,...(a.stars===5?{q:a.q}:{})});$("aDlg").close();render();
+ const row=document.querySelector(`[data-del="${uid-1}"]`);if(row){const r=row.closest(".row");r.classList.add("flash");setTimeout(()=>r.classList.remove("flash"),1600)}};
+$("bCalc").onclick=()=>{const b=$("bCalc");b.disabled=true;b.textContent="Calculando…";
+ setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
+render();
+}
+</script>
+</body>
+</html>
