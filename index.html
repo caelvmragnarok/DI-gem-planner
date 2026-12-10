@@ -103,7 +103,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 <div class="wrap sec" id="calcSec">
 <div class="sechead"><h2>Reparto de gemas</h2></div>
 <div class="calc">
-<p>Activa las principales con gemas incrustadas. Coloca primero las requeridas por cada principal. Si hace falta, sugiere qué gemas activas vaciar (extraer su poder), salvo las marcadas como «Conservar», para activar gemas inactivas requeridas o infundir lo que falte.</p>
+<p>Activa todas las principales y rellena todos sus huecos. Primero coloca las gemas requeridas por cada principal para activar sus bonus de despertar; después llena el resto de huecos. Si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
 <label>Margen de seguridad<input id="margin" type="number" min="0" step="10" value="150" inputmode="numeric"></label>
 <label>Poder de gema libre<input id="pool" type="number" min="0" step="10" value="0" inputmode="numeric"></label>
 <button class="pri" id="bCalc">Calcular reparto</button>
@@ -180,7 +180,7 @@ dialog .act{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-w
 const RULES={2:{base:4,step:15,power:[0,5,20,45,65,150,235,340,490,685],copies:[0,0,0,1,3,8,13,19,28,40]},5:{base:32,step:60,power:[0,50,125,225,475,850,1575,2300,3375,4450],copies:[0,0,1,2,7,13,25,37,55,73]}};
 const G5=["Enigma Latera","Hellbound Desire","Leviathan Tomb","Fated Trail","Haunt Coil","Blood Floe","Colossus Engine","Golden Firmament","Wulfheort","Stormvault","Hilt of Many Realms","Roiling Consequence","Maw of the Deep","Void Spark","Spiteful Blood","Starfire Shard","Gloom Cask","Zwenson's Haunting","Hellfire Fragment","Bottled Hope","Echoing Shade","Concentrated Will","Blood-Soaked Jade","Blessing of the Worthy","Seeping Bile","Howler's Call","Frozen Heart","Chip of Stoned Flesh","Phoenix Ashes"];
 const G2=["Prong Crag","Necroplasmic Totem","Seething Polestar","The Jolted Eye","Baneboil","The Crucible","Tundra Blight","War Herald","Rampart Torch","Fading Nostrum","Manaflux","Stubborn Oracle","Specter Glass","Crimson Behelit","Mercy's Harvest","Mourneskull","Cold Confidant","Mossthorn","Grim Rhythm","Tear of the Comet","Igneous Scorn","Viper's Bite","Mother's Lament","Ironbane","Kir Sling","The Abiding Curse","Pain Clasp","Volatility Shard","Fervent Fang","Lightning Core","Cutthroat's Grin","Unity Crystal","Battleguard","Bloody Reach","The Hunger","Follower's Burden","Power & Command"];
-const AW={"Hellbound Desire":[["Mercy's Harvest",2],["Specter Glass",2],["Igneous Scorn",2],["Echoing Shade",5],["Void Spark",5]],"Leviathan Tomb":[["Golden Firmament",5],["Wulfheort",5],["Fading Nostrum",2],["The Hunger",2],["Stubborn Oracle",2]],"Haunt Coil":[["Specter Glass",2],["Viper's Bite",2],["Igneous Scorn",2],["Seeping Bile",5],["Spiteful Blood",5]],"Blood Floe":[["Mercy's Harvest",2],["Mossthorn",2],["Cold Confidant",2],["Starfire Shard",5],["Gloom Cask",5]],"Colossus Engine":[["Mossthorn",2],["Mother's Lament",2],["Ironbane",2],["Maw of the Deep",5],["Void Spark",5]],"Roiling Consequence":[["Pain Clasp",2],["Cutthroat's Grin",2],["Bloody Reach",2],["Bottled Hope",5],["Gloom Cask",5]],"Spiteful Blood":[["Battleguard",2],["Bloody Reach",2],["Kir Sling",2],["Echoing Shade",5],["Frozen Heart",5]],"Bottled Hope":[["Lightning Core",2],["Power & Command",2],["The Hunger",2],["Howler's Call",5],["Blessing of the Worthy",5]],"Blood-Soaked Jade":[["Unity Crystal",2],["Cutthroat's Grin",2],["Lightning Core",2],["Zwenson's Haunting",5],["Echoing Shade",5]]};
+const AW={"Blessing of the Worthy": [["The Hunger", 2], ["Follower's Burden", 2], ["Battleguard", 2], ["Blood-Soaked Jade", 5], ["Seeping Bile", 5]], "Blood Floe": [["Mercy's Harvest", 2], ["Mossthorn", 2], ["Cold Confidant", 2], ["Starfire Shard", 5], ["Gloom Cask", 5]], "Blood-Soaked Jade": [["Unity Crystal", 2], ["Cutthroat's Grin", 2], ["Lightning Core", 2], ["Zwenson's Haunting", 5], ["Echoing Shade", 5]], "Bottled Hope": [["Lightning Core", 2], ["Power & Command", 2], ["The Hunger", 2], ["Howler's Call", 5], ["Blessing of the Worthy", 5]], "Chip of Stoned Flesh": [["Follower's Burden", 2], ["Unity Crystal", 2], ["Cutthroat's Grin", 2], ["Phoenix Ashes", 5], ["Seeping Bile", 5]], "Colossus Engine": [["Mossthorn", 2], ["Mother's Lament", 2], ["Ironbane", 2], ["Maw of the Deep", 5], ["Void Spark", 5]], "Concentrated Will": [["Kir Sling", 2], ["Bloody Reach", 2], ["Volatility Shard", 2], ["Hellfire Fragment", 5], ["Frozen Heart", 5]], "Echoing Shade": [["Battleguard", 2], ["Unity Crystal", 2], ["Cutthroat's Grin", 2], ["Chip of Stoned Flesh", 5], ["Bottled Hope", 5]], "Enigma Latera": [["Fated Trail", 5], ["Void Spark", 5], ["Tundra Blight", 2], ["Fading Nostrum", 2], ["Stubborn Oracle", 2]], "Fated Trail": [["Maw of the Deep", 5], ["Blessing of the Worthy", 5], ["Specter Glass", 2], ["Mercy's Harvest", 2], ["Ironbane", 2]], "Frozen Heart": [["Follower's Burden", 2], ["Battleguard", 2], ["The Abiding Curse", 2], ["Zwenson's Haunting", 5], ["Blessing of the Worthy", 5]], "Gloom Cask": [["Follower's Burden", 2], ["Power & Command", 2], ["The Abiding Curse", 2], ["Phoenix Ashes", 5], ["Chip of Stoned Flesh", 5]], "Golden Firmament": [["Tear of the Comet", 2], ["Viper's Bite", 2], ["Mother's Lament", 2], ["Spiteful Blood", 5], ["Starfire Shard", 5]], "Haunt Coil": [["Specter Glass", 2], ["Viper's Bite", 2], ["Igneous Scorn", 2], ["Seeping Bile", 5], ["Spiteful Blood", 5]], "Hellbound Desire": [["Mercy's Harvest", 2], ["Specter Glass", 2], ["Igneous Scorn", 2], ["Echoing Shade", 5], ["Void Spark", 5]], "Hellfire Fragment": [["Kir Sling", 2], ["The Abiding Curse", 2], ["Volatility Shard", 2], ["Concentrated Will", 5], ["Frozen Heart", 5]], "Hilt of Many Realms": [["Lightning Core", 2], ["Ironbane", 2], ["Pain Clasp", 2], ["Gloom Cask", 5], ["Blood-Soaked Jade", 5]], "Howler's Call": [["Bloody Reach", 2], ["Battleguard", 2], ["Unity Crystal", 2], ["Zwenson's Haunting", 5], ["Phoenix Ashes", 5]], "Leviathan Tomb": [["Golden Firmament", 5], ["Wulfheort", 5], ["Fading Nostrum", 2], ["The Hunger", 2], ["Stubborn Oracle", 2]], "Maw of the Deep": [["Battleguard", 2], ["The Hunger", 2], ["Pain Clasp", 2], ["Hellfire Fragment", 5], ["Concentrated Will", 5]], "Phoenix Ashes": [["Power & Command", 2], ["The Hunger", 2], ["Bloody Reach", 2], ["Chip of Stoned Flesh", 5], ["Howler's Call", 5]], "Roiling Consequence": [["Pain Clasp", 2], ["Cutthroat's Grin", 2], ["Bloody Reach", 2], ["Bottled Hope", 5], ["Gloom Cask", 5]], "Seeping Bile": [["Cutthroat's Grin", 2], ["Lightning Core", 2], ["Power & Command", 2], ["Blessing of the Worthy", 5], ["Bottled Hope", 5]], "Spiteful Blood": [["Battleguard", 2], ["Bloody Reach", 2], ["Kir Sling", 2], ["Echoing Shade", 5], ["Frozen Heart", 5]], "Starfire Shard": [["Kir Sling", 2], ["Lightning Core", 2], ["Volatility Shard", 2], ["Hellfire Fragment", 5], ["Concentrated Will", 5]], "Stormvault": [["Viper's Bite", 2], ["Mother's Lament", 2], ["Ironbane", 2], ["Spiteful Blood", 5], ["Starfire Shard", 5]], "Void Spark": [["Pain Clasp", 2], ["The Abiding Curse", 2], ["Volatility Shard", 2], ["Howler's Call", 5], ["Bottled Hope", 5]], "Wulfheort": [["Ironbane", 2], ["Pain Clasp", 2], ["Igneous Scorn", 2], ["Maw of the Deep", 5], ["Void Spark", 5]], "Zwenson's Haunting": [["The Hunger", 2], ["Unity Crystal", 2], ["Lightning Core", 2], ["Blood-Soaked Jade", 5], ["Echoing Shade", 5]]};
 const KEY="gemplanner.v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -303,25 +303,25 @@ function solve(margin,pool){
  const mains=st.mains.map(m=>({name:m.name,rank:m.rank,pct:pct(5,m.rank,m.k),need:need(5,m.rank,m.k),cap:slots(m.rank)||{2:0,5:0},req:new Set((AW[m.name]||[]).map(([n,s])=>n+"|"+s))}));
  const gems=st.inv.flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,pct:pct(g.stars,g.rank,g.k),gives:gives(g.stars,g.rank,g.k),cost:need(g.stars,g.rank,g.k),on:g.on,keep:!!g.keep})));
  const n=mains.length,G=gems.length,X=-2,FREE=-1;
- // Per main: required gems placed (each name once), margin when fully embedded, tiny tie-break on power used.
+ // Per main: 1) required gems placed (each name once) 2) slots filled 3) margin when fully embedded.
  const partOf=(i,mem)=>{let t=0;const seen=new Set();for(const g of mem){t+=gems[g].gives;const key=gems[g].name+"|"+gems[g].stars;if(mains[i].req.has(key))seen.add(key)}
   const nd=mains[i].need,inf=Math.max(0,nd-t);
-  return{inf,c:-seen.size*1e5+(t>=nd?Math.max(0,nd+margin-t)*1e3:0)+t*.01}};
+  return{inf,c:-seen.size*1e6-mem.length*1e5+(t>=nd?Math.max(0,nd+margin-t)*100:0)}};
  let best=Infinity,bestW=null;const R=rng(1);
  if(n&&G)for(let run=0;run<60;run++){
   const where=new Array(G).fill(FREE),mem=mains.map(()=>[]),used=mains.map(()=>({2:0,5:0}));
   const part=mains.map((_,i)=>partOf(i,[]));
   let pSum=part.reduce((a,p)=>a+p.c,0),I=part.reduce((a,p)=>a+p.inf,0),A=0,E=0;
-  // Global: never spend more power than is free or extracted; then extract little, then spend little.
-  const total=()=>pSum+Math.max(0,A+I-pool-E)*1e7+E*2+(A+I);
+  // Global: activating every main comes first (never spend more power than is free or extracted); then extract little, spend little.
+  const total=()=>pSum+Math.max(0,A+I-pool-E)*1e8+E*2+(A+I);
   const move=(g,d)=>{const s=where[g],gm=gems[g],k=gm.stars;
    if(s>=0){mem[s].splice(mem[s].indexOf(g),1);used[s][k]--;if(!gm.on)A-=gm.cost}else if(s===X)E-=gm.cost;
    if(d>=0){mem[d].push(g);used[d][k]++;if(!gm.on)A+=gm.cost}else if(d===X)E+=gm.cost;
    where[g]=d;
    for(const i of new Set([s,d]))if(i>=0){pSum-=part[i].c;I-=part[i].inf;part[i]=partOf(i,mem[i]);pSum+=part[i].c;I+=part[i].inf}};
   const ok=(g,d)=>d===FREE||(d===X?gems[g].on&&!gems[g].keep:used[d][gems[g].stars]<mains[d].cap[gems[g].stars]);
-  let temp=2e6,cur=total();
-  for(let it=0;it<70000;it++){
+  let temp=5e7,cur=total();
+  for(let it=0;it<90000;it++){
    const a=Math.floor(R()*G),old=where[a];let undo;
    if(R()<.5){const d=Math.floor(R()*(n+2))-2;if(d===old||!ok(a,d))continue;undo=[[a,old]];move(a,d)}
    else{const b=Math.floor(R()*G),o2=where[b];if(gems[a].stars!==gems[b].stars||old===o2)continue;
@@ -330,7 +330,7 @@ function solve(margin,pool){
    const next=total(),delta=next-cur;
    if(delta>0&&R()>=Math.exp(-delta/temp)){for(const[g]of undo)move(g,FREE);for(const[g,d]of undo)move(g,d)}
    else{cur=next;if(cur<best){best=cur;bestW=where.slice()}}
-   temp=Math.max(50,temp*.9996)}}
+   temp=Math.max(20,temp*.99975)}}
  bestW=bestW||new Array(G).fill(FREE);
  const res=mains.map((m,i)=>{const list=gems.filter((_,g)=>bestW[g]===i).map(g=>({...g,req:m.req.has(g.name+"|"+g.stars)})).sort((a,b)=>b.stars-a.stars||b.req-a.req||b.gives-a.gives);
   const seen=new Set();list.forEach(g=>{if(g.req){if(seen.has(g.name))g.req=false;seen.add(g.name)}});
