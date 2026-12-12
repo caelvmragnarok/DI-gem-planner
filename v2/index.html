@@ -149,6 +149,7 @@ small.en{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .keep svg{flex:none}
 .keep[aria-pressed=true]{color:#1a0f05;background:var(--gold);border-color:var(--gold);font-weight:700}
 .row.kept{border-color:#7a6230}
+.atsel{display:block;width:100%;margin-top:4px;min-height:36px;font-size:14px;color:var(--mute)}
 .row.flash{border-color:var(--ember);box-shadow:0 0 0 2px var(--ember)}
 .add{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .add input{flex:1 1 200px}
@@ -254,13 +255,26 @@ function rankOpts(r){let o="";for(let i=1;i<=10;i++)o+=`<option value="${i}"${i=
 function pctOpts(s,r,k){const c=steps(s,r);if(c<2)return `<option value="0">0%</option>`;let o="";for(let i=0;i<c;i++)o+=`<option value="${i}"${i===k?" selected":""}>${pct(s,r,i)}% · ${i}/${c}</option>`;return o}
 const reqBy=(name,s)=>st.mains.filter(m=>(AW[m.name]||[]).some(([n,x])=>n===name&&x===s)).map(m=>m.name);
 
+function currentRes(){let tres=0,bonuses=0,placed=0;
+ for(const m of st.mains){const mi=mainInfo(m);
+  const gl=st.inv.filter(g=>g.on&&g.at===m.name).flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,res:sockRes(g.stars,g.q,g.rank)})));
+  const used={2:0,5:0},fit=gl.sort((a,b)=>b.res-a.res).filter(g=>used[g.stars]++<mi.cap[g.stars]);
+  const lay=layout(mi,fit);placed+=lay.length;
+  tres+=mi.mres+lay.reduce((a,g)=>a+g.res,0);bonuses+=bonusCount(lay.filter(g=>g.req).reduce((a,g)=>a+g.res,0))}
+ const wings=st.inv.filter(g=>g.at===ALAS).flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,on:g.on,res:sockRes(g.stars,g.q,g.rank)})));
+ const rw=fillRewards(tres,wings.sort((a,b)=>b.res-a.res),true);
+ return{tres:tres+rw.res,eq:tres,rw:rw.res,bonuses,placed}}
 function renderStats(){
  const nd=st.mains.reduce((a,m)=>a+need(5,m.rank,m.k),0);
  const units=st.inv.flatMap(g=>Array(g.qty).fill(g));
  const gv=units.filter(g=>g.on).reduce((a,g)=>a+gives(g.stars,g.rank,g.k),0),off=units.filter(g=>!g.on).length;
  const sl={2:0,5:0};let unk=0;st.mains.forEach(m=>{const x=slots(m.rank);if(x){sl[2]+=x[2];sl[5]+=x[5]}else unk++});
  const c5=units.filter(g=>g.stars===5).length,c2=units.length-c5;
- $("stats").innerHTML=`<div class="stat"><b class="num">${st.mains.length}/8</b><span>Principales</span></div>
+ const cur=currentRes(),fresh=last&&last.at===snap()&&last.res.length;
+ const nw=fresh?last.tres:null,nb=fresh?last.res.reduce((a,r)=>a+r.bonuses,0):null;
+ $("stats").innerHTML=`<div class="stat"><b class="num">${fmt(cur.tres)}</b><span>Resonancia actual · ${cur.bonuses} bonus${cur.rw?` · alas ${fmt(cur.rw)}`:""}${cur.placed?"":" (sin gemas incrustadas)"}</span></div>
+ <div class="stat ${fresh&&nw<cur.tres?"warn":""}"><b class="num">${fresh?fmt(nw):"—"}</b><span>${fresh?`Resonancia tras el reparto · ${nw-cur.tres>=0?"+":""}${fmt(nw-cur.tres)} · ${nb} bonus${last.rw.res?` · alas ${fmt(last.rw.res)}`:""}`:"Resonancia tras el reparto: pulsa Calcular"}</span></div>
+ <div class="stat"><b class="num">${st.mains.length}/8</b><span>Principales</span></div>
  <div class="stat"><b class="num">${fmt(nd)}</b><span>Poder para activarlas</span></div>
  <div class="stat ${gv<nd?"warn":""}"><b class="num">${fmt(gv)}</b><span>Poder en gemas activas${off?` · ${off} inactivas`:""}</span></div>
  <div class="stat"><b class="num">${c5} / ${sl[5]}</b><span>Gemas 5★ / huecos 5★</span></div>
@@ -288,7 +302,7 @@ function renderInv(){
  const rows=[5,2].map(s=>{const list=st.inv.filter(g=>g.stars===s);
   if(!list.length)return `<h3 class="group">${s}★</h3><p class="mute">Aún no has añadido gemas ${s}★.</p>`;
   return `<h3 class="group">${s}★ · ${list.reduce((a,g)=>a+g.qty,0)} gemas</h3>`+list.map(g=>{const r=reqBy(g.name,s);
-   return `<div class="row${g.on?"":" off"}${g.keep?" kept":""}">${icon(g.name,s,40)}<div class="nm">${NN(g.name)}${r.length?`<span class="req">Requerida por ${esc(r.map(N).join(", "))}</span>`:""}</div>
+   return `<div class="row${g.on?"":" off"}${g.keep?" kept":""}">${icon(g.name,s,40)}<div class="nm">${NN(g.name)}${r.length?`<span class="req">Requerida por ${esc(r.map(N).join(", "))}</span>`:""}<select class="atsel" data-iat="${g.id}" aria-label="Incrustada ahora en"><option value="">Ahora: sin incrustar</option><option value="${ALAS}"${g.at===ALAS?" selected":""}>Ahora en las alas</option>${st.mains.map(m=>`<option value="${esc(m.name)}"${g.at===m.name?" selected":""}>Ahora en ${esc(N(m.name))}</option>`).join("")}</select></div>
    <select class="rk" data-ir="${g.id}" aria-label="Rango">${rankOpts(g.rank)}</select><select class="pc" data-ik="${g.id}" aria-label="Progreso"${steps(s,g.rank)<2?" disabled":""}>${pctOpts(s,g.rank,g.k)}</select>${s===5?`<select class="ql" data-iq="${g.id}" aria-label="Calidad">${qOpts(g.q||2)}</select>`:`<span class="ql"></span>`}
    <div class="qty"><button data-q="${g.id}" data-d="-1" aria-label="Una menos">−</button><span class="num">${g.qty}</span><button data-q="${g.id}" data-d="1" aria-label="Una más">+</button></div>
    <div class="val num" title="Poder que aporta cada una al incrustarla">${fmt(gives(s,g.rank,g.k))}${g.qty>1?`<br><small class="mute">×${g.qty} = ${fmt(gives(s,g.rank,g.k)*g.qty)}</small>`:""}<br><small class="mute">+${sockRes(s,g.q,g.rank)} res</small>${g.on?"":`<br><small class="mute">activar ${fmt(need(s,g.rank,g.k))}</small>`}</div>
@@ -314,6 +328,7 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
  else if(d.mk!==undefined)st.mains[+d.mk].k=+t.value;
  else if(d.mq!==undefined)st.mains[+d.mq].q=+t.value;
  else if(d.iq!==undefined)find(d.iq).q=+t.value;
+ else if(d.iat!==undefined)find(d.iat).at=t.value;
  else if(d.ir!==undefined){const g=find(d.ir);g.rank=+t.value;g.k=0}
  else if(d.ik!==undefined)find(d.ik).k=+t.value;
  else return;render()});
@@ -327,7 +342,7 @@ $("bNew").onclick=()=>{const n=$("newName").value.trim(),s=+$("newStars").value;
 $("bClear").onclick=()=>{st={mains:[],inv:[],custom:st.custom,pool:0};$("pool").value=0;render()};
 
 function exportJSON(){return JSON.stringify({main_gems:st.mains.map(m=>({name:m.name,stars:5,quality:`${m.q}-of-5`,rank:m.rank,percent:pct(5,m.rank,m.k),resonance:mainRes(m.q,m.rank,m.k),gem_power_to_activate:need(5,m.rank,m.k),awakening_gems:(AW[m.name]||[]).map(([n,s])=>({name:n,stars:s}))})),
- active_gems:st.inv.map(g=>({name:g.name,stars:g.stars,...(g.stars===5?{quality:`${g.q||2}-of-5`}:{}),rank:g.rank,percent:pct(g.stars,g.rank,g.k),quantity:g.qty,active:g.on,keep_power:!!g.keep,gem_power:gives(g.stars,g.rank,g.k)})),free_gem_power:st.pool},null,2)}
+ active_gems:st.inv.map(g=>({name:g.name,stars:g.stars,...(g.stars===5?{quality:`${g.q||2}-of-5`}:{}),rank:g.rank,percent:pct(g.stars,g.rank,g.k),quantity:g.qty,embedded_in:g.at||"",active:g.on,keep_power:!!g.keep,gem_power:gives(g.stars,g.rank,g.k)})),free_gem_power:st.pool},null,2)}
 let mode="";
 const parseQ=v=>{const n=parseInt(String(v||"2"));return n>=2&&n<=5?n:2};
 function open(m){mode=m;$("msg").textContent="";$("dTitle").textContent=m==="exp"?"Exportar inventario":"Importar inventario";
@@ -337,7 +352,7 @@ $("bExport").onclick=()=>open("exp");$("bImport").onclick=()=>open("imp");$("dCl
 $("dCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("dText").value);$("msg").textContent="Copiado"}catch(e){$("dText").select();$("msg").textContent="Selecciónalo y cópialo a mano"}};
 $("dLoad").onclick=()=>{try{const d=JSON.parse($("dText").value);const ok=r=>Number.isInteger(r)&&r>=1&&r<=10;
  const mains=(d.main_gems||[]).filter(m=>m&&m.name&&ok(m.rank)).slice(0,8).map(m=>({name:String(m.name),rank:m.rank,q:parseQ(m.quality),k:kFromPct(5,m.rank,+m.percent||0)}));
- const inv=(d.active_gems||[]).filter(g=>g&&g.name&&ok(g.rank)&&(g.stars===2||g.stars===5)).map(g=>({id:uid++,name:String(g.name),stars:g.stars,rank:g.rank,k:kFromPct(g.stars,g.rank,+g.percent||0),qty:Math.max(1,parseInt(g.quantity)||1),on:g.active!==false,keep:g.keep_power===true,...(g.stars===5?{q:parseQ(g.quality)}:{})}));
+ const inv=(d.active_gems||[]).filter(g=>g&&g.name&&ok(g.rank)&&(g.stars===2||g.stars===5)).map(g=>({id:uid++,name:String(g.name),stars:g.stars,rank:g.rank,k:kFromPct(g.stars,g.rank,+g.percent||0),qty:Math.max(1,parseInt(g.quantity)||1),at:String(g.embedded_in||""),on:g.active!==false,keep:g.keep_power===true,...(g.stars===5?{q:parseQ(g.quality)}:{})}));
  [...mains.map(m=>[m.name,5]),...inv.map(g=>[g.name,g.stars])].forEach(([n,s])=>{if(!all(s).includes(n))st.custom[s].push(n)});
  st.mains=mains;st.inv=inv;st.pool=Math.max(0,parseInt(d.free_gem_power)||0);$("pool").value=st.pool;render();$("dlg").close()}catch(e){$("msg").style.color="var(--blood)";$("msg").textContent="El JSON no es válido"}};
 let last=null;
@@ -353,6 +368,15 @@ function layout(mi,list){const out=[],used=new Set(),rest=[];
  for(const g of rest){const s=mi.open.find(o=>o.stars===g.stars&&!used.has(o.slot));if(s){used.add(s.slot);out.push({...g,slot:s.slot,req:false})}else out.push({...g,slot:null,req:false})}
  return out.sort((a,b)=>(a.slot||9)-(b.slot||9))}
 const bonusCount=p=>BT.filter(t=>p>=t).length;
+const RW=[5000,6000,7000,8000],ALAS="__alas";
+// Wing (resonance reward) slots: 4 per tier, unlocked by total resonance; repeated gems count rank*3, inactive gems a reduced value.
+function fillRewards(base,cand,fixed){const placed=[],seen={};let sum=0;
+ const val=g=>!g.on?(g.stars===5?Math.round(g.rank*3):Math.max(1,Math.round(g.rank*.55))):(seen[g.name]?g.rank*3:g.res);
+ const pool=[...cand];
+ for(;;){const open=4*RW.filter(t=>base+sum>=t).length;if(placed.length>=open||!pool.length)break;
+  let bi=0;if(!fixed){let bv=-1;pool.forEach((g,i)=>{const v=val(g);if(v>bv){bv=v;bi=i}})}
+  const g=pool.splice(bi,1)[0],v=val(g);placed.push({...g,rres:v,dup:!!seen[g.name]&&g.on});seen[g.name]=1;sum+=v}
+ return{placed,res:sum,tiers:RW.filter(t=>base+sum>=t).length,rest:pool}}
 function solve(margin,pool){
  const mains=st.mains.map(mainInfo);
  const gems=st.inv.flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,q:g.stars===5?g.q||2:null,pct:pct(g.stars,g.rank,g.k),gives:gives(g.stars,g.rank,g.k),cost:need(g.stars,g.rank,g.k),res:sockRes(g.stars,g.q,g.rank),on:g.on,keep:!!g.keep})));
@@ -394,7 +418,8 @@ function solve(margin,pool){
  const pick=st=>gems.filter((_,g)=>bestW[g]===st).sort((a,b)=>b.stars-a.stars||b.cost-a.cost);
  const extracted=pick(X),unused=pick(FREE),activate=res.flatMap(r=>r.list.filter(g=>!g.on).map(g=>({...g,main:r.name})));
  const E=extracted.reduce((a,g)=>a+g.cost,0),A=activate.reduce((a,g)=>a+g.cost,0),I=res.reduce((a,r)=>a+r.infuse,0);
- return{res,margin,pool,extracted,unused,activate,E,A,I,avail:pool+E,spend:A+I,tres:res.reduce((a,r)=>a+r.tres,0),at:snap()}}
+ const eq=res.reduce((a,r)=>a+r.tres,0),rw=fillRewards(eq,unused);
+ return{res,margin,pool,extracted,unused:rw.rest,rw,activate,E,A,I,avail:pool+E,spend:A+I,eq,tres:eq+rw.res,at:snap()}}
 
 function renderResult(){
  const el=$("result");if(!last){el.innerHTML="";return}
@@ -409,7 +434,7 @@ function renderResult(){
  el.innerHTML=`${last.at!==snap()?`<p class="stale">Has cambiado datos después de calcular. Pulsa otra vez «Calcular reparto».</p>`:""}
  <div class="sum"><div class="${act===res.length?"good":"bad"}"><b class="num">${act}/${res.length}</b><span>Principales activadas</span></div>
  <div class="good"><b class="num">${bn}</b><span>Bonus de despertar activos</span></div>
- <div><b class="num">${fmt(tres)}</b><span>Resonancia de las principales</span></div>
+ <div><b class="num">${fmt(tres)}</b><span>Resonancia total · equipo ${fmt(last.eq)} + alas ${fmt(last.rw.res)}</span></div>
  <div><b class="num">${mt}</b><span>Requeridas en su hueco</span></div>
  <div><b class="num">${fmt(E)}</b><span>Poder a extraer (${extracted.length} gemas)</span></div>
  <div class="${deficit?"bad":"good"}"><b class="num">${fmt(deficit?-deficit:avail-spend)}</b><span>${deficit?"Poder que te falta":"Poder sobrante"} · usas ${fmt(spend)} de ${fmt(avail)}</span></div></div>
@@ -428,6 +453,10 @@ function renderResult(){
   <ul>${r.list.map(g=>`<li><span class="slot">${g.slot?`H${g.slot}`:"–"}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}</span>${g.req?`<span class="tag">Requerida</span>`:""}${g.on?"":`<span class="tag" style="background:var(--gold)">Activar</span>`}<span class="num">${fmt(g.gives)}<small class="rs">+${g.res} res</small></span></li>`).join("")||`<li class="mute">Ninguna gema incrustada</li>`}</ul>
   ${bl(r)}
   <div class="ft2"><span>Poder <b class="num">${fmt(r.total)}</b></span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
+${(()=>{const w=last.rw,next=RW.find(t=>tres<t);return `<h3 class="group">Huecos de las alas</h3><div class="res" style="margin-top:10px"><div class="card"><h3>Alas · ${w.tiers*4}/16 huecos</h3>
+ <div class="meta">Desbloqueados con ${fmt(tres)} de resonancia${next?` · siguientes 4 a ${fmt(next)} (faltan ${fmt(next-tres)})`:" · todos desbloqueados"}</div>
+ <ul>${w.placed.map((g,i)=>`<li><span class="slot">A${i+1}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}${g.dup?" <small>(repetida: rango × 3)</small>":""}${g.on?"":" <small>(inactiva)</small>"}</span><span class="num">+${g.rres} res</span></li>`).join("")||`<li class="mute">${w.tiers?"No quedan gemas libres para las alas":"Necesitas 5.000 de resonancia para el primer hueco"}</li>`}</ul>
+ <div class="ft2"><span>Resonancia de las alas</span><span><b class="num">+${fmt(w.res)}</b></span></div></div></div>`})()}
  <p class="unused">${unused.length?`Sin usar: ${unused.map(g=>`${esc(N(g.name))} ${g.stars}★${g.stars===5?` ${g.q}/5`:""} r${g.rank}${g.on?"":" (inactiva)"}`).join(", ")}.`:"Has usado todas las gemas."}</p>`}
 
 const imgCache={};
@@ -442,6 +471,7 @@ async function shareCanvas(){
  const icons={};await Promise.all([...names].map(async n=>{if(ICO[n])icons[n]=await loadImg(`icons/${ICO[n]}.webp`)}));
  const pre=[];
  if(extracted.length)pre.push(["Extraer poder de",extracted.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} (${fmt(g.cost)})`).join(" · ")]);
+ if(last.rw&&last.rw.placed.length)pre.push([`Alas (+${fmt(last.rw.res)} res)`,last.rw.placed.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} (+${g.rres})`).join(" · ")]);
  if(activate.length)pre.push(["Activar antes de incrustar",activate.map(g=>`${N(g.name)} ${g.stars}★ r${g.rank} → ${N(g.main)}`).join(" · ")]);
  const cv=document.createElement("canvas"),x=cv.getContext("2d");
  const wrap=(t,maxW,font)=>{x.font=font;const out=[];let line="";for(const w of t.split(" ")){const tr=line?line+" "+w:w;if(x.measureText(tr).width>maxW&&line){out.push(line);line=w}else line=tr}if(line)out.push(line);return out};
@@ -522,7 +552,7 @@ $("aCancel").onclick=()=>$("aDlg").close();
 $("aOk").onclick=()=>{const a=adding;lastAdd[a.stars]={rank:a.rank,q:a.q};st.inv.push({id:uid++,name:a.name,stars:a.stars,rank:a.rank,k:a.k,qty:a.qty,on:a.on,keep:a.keep,...(a.stars===5?{q:a.q}:{})});$("aDlg").close();render();
  const row=document.querySelector(`[data-del="${uid-1}"]`);if(row){const r=row.closest(".row");r.classList.add("flash");setTimeout(()=>r.classList.remove("flash"),1600)}};
 $("bCalc").onclick=()=>{const b=$("bCalc");b.disabled=true;b.textContent="Calculando…";
- setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
+ setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();renderStats();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
 render();
 }
 </script>
