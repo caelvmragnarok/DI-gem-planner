@@ -228,6 +228,10 @@ const perStep=(s,r)=>{const c=steps(s,r);return c<2?0:(s===5&&r===5?16:Math.floo
 const kFromPct=(s,r,p)=>{const c=steps(s,r),p1=perStep(s,r);return c>1&&p&&p1?Math.min(c-1,Math.round(p/p1)):0};
 const pct=(s,r,k)=>k?Math.floor(perStep(s,r)*k):0;
 const mainRes=(q,r,k)=>{const T=MRES[q]||MRES[2],b=T[r-1];return r>=10||!k?b:b+Math.floor((T[r]-b)*pct(5,r,k)/100)};
+// Rank 10 mains turn the gem power left over above what they need into resonance: 125 power per point from
+// their recommended gems (counted first), 200 from any other, at most 16.000 power. Power infused in the main counts too.
+const gpExtra=(rank,need,c,total,opt)=>{if(rank<10)return 0;const el=Math.min(16000,Math.max(0,total+c-need)),o=Math.min(opt,el);return Math.floor(o/125+(el-o)/200)};
+const isRec=(main,name)=>(AW[main]||[]).some(([n])=>n===name);
 const sockRes=(s,q,r)=>Math.ceil((s===5?QM[q]||10:2)*r);
 const bdesc=id=>{const d=BD[id];return d?d[lang==="es"?0:1]:""};
 const qOpts=q=>[2,3,4,5].map(v=>`<option value="${v}"${v===q?" selected":""}>Calidad ${v}/5</option>`).join("");
@@ -259,10 +263,10 @@ const reqBy=(name,s)=>st.mains.filter(m=>(AW[m.name]||[]).some(([n,x])=>n===name
 
 function currentRes(){let tres=0,bonuses=0,placed=0;
  for(const m of st.mains){const mi=mainInfo(m);
-  const gl=st.inv.filter(g=>g.on&&g.at===m.name).flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,res:sockRes(g.stars,g.q,g.rank)})));
+  const gl=st.inv.filter(g=>g.on&&g.at===m.name).flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,res:sockRes(g.stars,g.q,g.rank),gives:gives(g.stars,g.rank,g.k)})));
   const used={2:0,5:0},fit=gl.sort((a,b)=>b.res-a.res).filter(g=>used[g.stars]++<mi.cap[g.stars]);
   const lay=layout(mi,fit);placed+=lay.length;
-  tres+=mi.mres+lay.reduce((a,g)=>a+g.res,0);bonuses+=bonusCount(lay.filter(g=>g.req).reduce((a,g)=>a+g.res,0))}
+  tres+=mi.mres+lay.reduce((a,g)=>a+g.res,0)+gpExtra(mi.rank,mi.need,mi.c,lay.reduce((a,g)=>a+g.gives,0),lay.filter(g=>isRec(m.name,g.name)).reduce((a,g)=>a+g.gives,0));bonuses+=bonusCount(lay.filter(g=>g.req).reduce((a,g)=>a+g.res,0))}
  const wings=st.inv.filter(g=>g.at===ALAS).flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,on:g.on,res:sockRes(g.stars,g.q,g.rank)})));
  const rw=fillRewards(tres,wings.sort((a,b)=>b.res-a.res),true);
  return{tres:tres+rw.res,eq:tres,rw:rw.res,bonuses,placed}}
@@ -285,7 +289,7 @@ function renderStats(){
 function renderBoard(){
  let h=st.mains.map((m,i)=>{const sl=slots(m.rank);const aw=AW[m.name];
   return `<div class="sock">${icon(m.name,5,52)}<div><div class="nm">${NN(m.name)}</div><div class="mute" style="font-size:14px">Huecos abiertos: ${sl[2]}×2★ · ${sl[5]}×5★</div></div><button class="x" data-rm="${i}" aria-label="Quitar ${esc(N(m.name))}">✕</button>
-  <div class="ctl"><label class="sm">Rango<select data-mr="${i}">${rankOpts(m.rank)}</select></label><label class="sm">Progreso<select data-mk="${i}"${steps(5,m.rank)<2?" disabled":""}>${pctOpts(5,m.rank,m.k)}</select></label><label class="sm">Calidad<select data-mq="${i}">${qOpts(m.q)}</select></label></div>
+  <div class="ctl"><label class="sm">Rango<select data-mr="${i}">${rankOpts(m.rank)}</select></label><label class="sm">Progreso<select data-mk="${i}"${steps(5,m.rank)<2?" disabled":""}>${pctOpts(5,m.rank,m.k)}</select></label><label class="sm">Calidad<select data-mq="${i}">${qOpts(m.q)}</select></label><label class="sm">Poder infundido<input type="number" min="0" step="10" inputmode="numeric" data-mc="${i}" value="${m.c||0}" title="«Gema de poder consumida» en el detalle de la gema"></label></div>
   <div class="ft"><span>Para activar <b class="num">${fmt(need(5,m.rank,m.k))}</b></span><span>Resonancia <b class="num">${fmt(mainRes(m.q,m.rank,m.k))}</b></span></div></div>`}).join("");
  for(let i=st.mains.length;i<8;i++)h+=`<div class="sock empty">Hueco libre: elige una gema 5★ del catálogo</div>`;
  $("board").innerHTML=h;$("mainCount").textContent=`${st.mains.length} de 8 elegidas`}
@@ -329,6 +333,7 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
  if(d.mr!==undefined){const m=st.mains[+d.mr];m.rank=+t.value;m.k=0}
  else if(d.mk!==undefined)st.mains[+d.mk].k=+t.value;
  else if(d.mq!==undefined)st.mains[+d.mq].q=+t.value;
+ else if(d.mc!==undefined)st.mains[+d.mc].c=Math.max(0,parseInt(t.value)||0);
  else if(d.iq!==undefined)find(d.iq).q=+t.value;
  else if(d.iat!==undefined)find(d.iat).at=t.value;
  else if(d.ir!==undefined){const g=find(d.ir);g.rank=+t.value;g.k=0}
@@ -343,7 +348,7 @@ $("t5").onclick=()=>setTab(5);$("t2").onclick=()=>setTab(2);
 $("bNew").onclick=()=>{const n=$("newName").value.trim(),s=+$("newStars").value;if(!n)return;if(!all(s).some(x=>x.toLowerCase()===n.toLowerCase()))st.custom[s].push(n);$("newName").value="";setTab(s);$("qInv").value=n;render()};
 $("bClear").onclick=()=>{st={mains:[],inv:[],custom:st.custom,pool:0};$("pool").value=0;render()};
 
-function exportJSON(){return JSON.stringify({main_gems:st.mains.map(m=>({name:m.name,stars:5,quality:`${m.q}-of-5`,rank:m.rank,percent:pct(5,m.rank,m.k),resonance:mainRes(m.q,m.rank,m.k),gem_power_to_activate:need(5,m.rank,m.k),awakening_gems:(AW[m.name]||[]).map(([n,s])=>({name:n,stars:s}))})),
+function exportJSON(){return JSON.stringify({main_gems:st.mains.map(m=>({name:m.name,stars:5,quality:`${m.q}-of-5`,rank:m.rank,percent:pct(5,m.rank,m.k),gem_power_consumed:m.c||0,resonance:mainRes(m.q,m.rank,m.k),gem_power_to_activate:need(5,m.rank,m.k),awakening_gems:(AW[m.name]||[]).map(([n,s])=>({name:n,stars:s}))})),
  active_gems:st.inv.map(g=>({name:g.name,stars:g.stars,...(g.stars===5?{quality:`${g.q||2}-of-5`}:{}),rank:g.rank,percent:pct(g.stars,g.rank,g.k),quantity:g.qty,embedded_in:g.at||"",active:g.on,keep_power:!!g.keep,gem_power:gives(g.stars,g.rank,g.k)})),free_gem_power:st.pool},null,2)}
 let mode="";
 const parseQ=v=>{const n=parseInt(String(v||"2"));return n>=2&&n<=5?n:2};
@@ -353,7 +358,7 @@ function open(m){mode=m;$("msg").textContent="";$("dTitle").textContent=m==="exp
 $("bExport").onclick=()=>open("exp");$("bImport").onclick=()=>open("imp");$("dClose").onclick=()=>$("dlg").close();
 $("dCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("dText").value);$("msg").textContent="Copiado"}catch(e){$("dText").select();$("msg").textContent="Selecciónalo y cópialo a mano"}};
 $("dLoad").onclick=()=>{try{const d=JSON.parse($("dText").value);const ok=r=>Number.isInteger(r)&&r>=1&&r<=10;
- const mains=(d.main_gems||[]).filter(m=>m&&m.name&&ok(m.rank)).slice(0,8).map(m=>({name:String(m.name),rank:m.rank,q:parseQ(m.quality),k:kFromPct(5,m.rank,+m.percent||0)}));
+ const mains=(d.main_gems||[]).filter(m=>m&&m.name&&ok(m.rank)).slice(0,8).map(m=>({name:String(m.name),rank:m.rank,q:parseQ(m.quality),k:kFromPct(5,m.rank,+m.percent||0),c:Math.max(0,parseInt(m.gem_power_consumed)||0)}));
  const inv=(d.active_gems||[]).filter(g=>g&&g.name&&ok(g.rank)&&(g.stars===2||g.stars===5)).map(g=>({id:uid++,name:String(g.name),stars:g.stars,rank:g.rank,k:kFromPct(g.stars,g.rank,+g.percent||0),qty:Math.max(1,parseInt(g.quantity)||1),at:String(g.embedded_in||""),on:g.active!==false,keep:g.keep_power===true,...(g.stars===5?{q:parseQ(g.quality)}:{})}));
  [...mains.map(m=>[m.name,5]),...inv.map(g=>[g.name,g.stars])].forEach(([n,s])=>{if(!all(s).includes(n))st.custom[s].push(n)});
  st.mains=mains;st.inv=inv;st.pool=Math.max(0,parseInt(d.free_gem_power)||0);$("pool").value=st.pool;render();$("dlg").close()}catch(e){$("msg").style.color="var(--blood)";$("msg").textContent="El JSON no es válido"}};
@@ -362,7 +367,7 @@ const snap=()=>JSON.stringify([st.mains,st.inv,st.pool]);
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const UNL=[3,4,5,6,7];
 const mainInfo=m=>{const rec=AW[m.name]||[];const open=[0,1,2,3,4].filter(j=>m.rank>=UNL[j]).map(j=>({slot:j+1,stars:j<3?2:5,rec:rec[j]?rec[j][0]+"|"+rec[j][1]:null}));
- return{name:m.name,rank:m.rank,q:m.q,pct:pct(5,m.rank,m.k),need:need(5,m.rank,m.k),mres:mainRes(m.q,m.rank,m.k),open,cap:slots(m.rank),bon:BON[m.name]||[]}};
+ return{name:m.name,rank:m.rank,q:m.q,pct:pct(5,m.rank,m.k),need:need(5,m.rank,m.k),mres:mainRes(m.q,m.rank,m.k),c:m.c||0,open,cap:slots(m.rank),bon:BON[m.name]||[]}};
 // Places gems in slots: each required gem in its own (unlocked) slot, the rest in free slots of its tier.
 function layout(mi,list){const out=[],used=new Set(),rest=[];
  const sorted=[...list].sort((a,b)=>b.res-a.res);
@@ -386,13 +391,14 @@ function solve(margin,pool,mode){
  // Cost weights, highest priority first. Both modes activate every main before anything else.
  // bonus: awakening bonuses > total resonance (mains + embedded + wings). res: the same two, swapped.
  // Ties: less power extracted and spent, then fewer gems moved from where they are now.
- const W=mode==="res"?{res:1e7,bonus:2e5,guide:2e5}:{res:1e5,bonus:1e9,guide:2.5e7};
+ const W=mode==="res"?{res:1e7,bonus:1e6,guide:1e6}:{res:1e5,bonus:1e9,guide:2.5e7};
  // reqAt[i][g]: awakening slot of main i that asks for gem g, or -1.
  const reqAt=mains.map(m=>gems.map(g=>m.open.findIndex(o=>o.rec===g.name+"|"+g.stars)));
- const partOf=(i,mem)=>{const mi=mains[i],rq=reqAt[i],b=[0,0,0,0,0];let t=0,ar=0,prog=0;
-  for(const g of mem){const gm=gems[g],j=rq[g];t+=gm.gives;ar+=gm.res;if(j>=0&&gm.res>b[j]){prog+=gm.res-b[j];b[j]=gm.res}}
-  const nd=mi.need,inf=Math.max(0,nd-t);
-  const mg=t>=nd?Math.max(0,nd+margin-t)*2:0;
+ const rec=mains.map(m=>gems.map(g=>isRec(m.name,g.name)));
+ const partOf=(i,mem)=>{const mi=mains[i],rq=reqAt[i],b=[0,0,0,0,0];let t=0,ar=0,prog=0,op=0;
+  for(const g of mem){const gm=gems[g],j=rq[g];t+=gm.gives;ar+=gm.res;if(rec[i][g])op+=gm.gives;if(j>=0&&gm.res>b[j]){prog+=gm.res-b[j];b[j]=gm.res}}
+  const nd=mi.need,tc=t+mi.c,inf=Math.max(0,nd-tc);ar+=gpExtra(mi.rank,nd,mi.c,t,op);
+  const mg=tc>=nd?Math.max(0,nd+margin-tc)*2:0;
   return{inf,ar,pr:Math.min(prog,260),c:-ar*W.res-bonusCount(prog)*W.bonus+mg}};
  const MR=mains.reduce((a,m)=>a+m.mres,0);
  let best=Infinity,bestW=null;const R=rng(1);
@@ -431,7 +437,8 @@ function solve(margin,pool,mode){
  bestW=bestW||new Array(G).fill(FREE);
  const res=mains.map((m,i)=>{const list=layout(m,gems.filter((_,g)=>bestW[g]===i));
   const total=list.reduce((a,g)=>a+g.gives,0),ares=list.reduce((a,g)=>a+g.res,0),prog=list.filter(g=>g.req).reduce((a,g)=>a+g.res,0);
-  return{...m,list,total,ares,tres:m.mres+ares,prog,bonuses:bonusCount(prog),infuse:Math.max(0,m.need-total),matched:list.filter(g=>g.req).length}});
+  const extra=gpExtra(m.rank,m.need,m.c,total,list.filter(g=>isRec(m.name,g.name)).reduce((a,g)=>a+g.gives,0));
+  return{...m,list,total,ares,extra,tres:m.mres+ares+extra,prog,bonuses:bonusCount(prog),infuse:Math.max(0,m.need-total-m.c),matched:list.filter(g=>g.req).length}});
  const pick=st=>gems.filter((_,g)=>bestW[g]===st).sort((a,b)=>b.stars-a.stars||b.cost-a.cost);
  const extracted=pick(X),unused=pick(FREE),activate=res.flatMap(r=>r.list.filter(g=>!g.on).map(g=>({...g,main:r.name})));
  const E=extracted.reduce((a,g)=>a+g.cost,0),A=activate.reduce((a,g)=>a+g.cost,0),I=res.reduce((a,r)=>a+r.infuse,0);
@@ -462,14 +469,14 @@ function renderResult(){
  ${step("2 · Activa antes de incrustar",activate,g=>g.cost,g=>` <small>→ ${esc(N(g.main))}</small>`)}
  ${I?`<div class="card"><h3>3 · Infunde en las principales</h3><ul>${res.filter(r=>r.infuse).map(r=>`<li>${icon(r.name,5,22)}<span class="n">${esc(N(r.name))}</span><span class="num">${fmt(r.infuse)}</span></li>`).join("")}</ul><div class="ft2"><span>Poder libre ${fmt(pool)} + extraído ${fmt(E)}</span><span>Gastas <b class="num">${fmt(spend)}</b></span></div></div>`:""}
  </div><h3 class="group">Gemas incrustadas</h3>`:""}
- <div class="res" style="margin-top:10px">${res.map(r=>{const w=Math.min(100,r.total/Math.max(1,r.need)*100),mg=r.total-r.need;
+ <div class="res" style="margin-top:10px">${res.map(r=>{const w=Math.min(100,(r.total+r.c)/Math.max(1,r.need)*100),mg=r.total+r.c-r.need;
   return `<div class="card${r.infuse&&deficit?" short":""}"><h3>${icon(r.name,5,30)}${esc(N(r.name))}</h3>
   <div class="meta">Rango ${r.rank} · ${r.q}/5${r.pct?` · ${r.pct}%`:""} · necesita <span class="num">${fmt(r.need)}</span> de poder</div>
-  <div class="meta">Resonancia <b class="num">${fmt(r.tres)}</b> <span class="num">(${fmt(r.mres)} + ${fmt(r.ares)})</span></div>
+  <div class="meta">Resonancia <b class="num">${fmt(r.tres)}</b> <span class="num">(${fmt(r.mres)} + ${fmt(r.ares)}${r.extra?` + ${fmt(r.extra)} por poder`:""})</span></div>
   <div class="meter"><i style="width:${w}%"></i></div>
   <ul>${r.list.map(g=>`<li><span class="slot">${g.slot?`H${g.slot}`:"–"}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}</span>${g.req?`<span class="tag">Requerida</span>`:""}${g.on?"":`<span class="tag" style="background:var(--gold)">Activar</span>`}<span class="num">${fmt(g.gives)}<small class="rs">+${g.res} res</small></span></li>`).join("")||`<li class="mute">Ninguna gema incrustada</li>`}</ul>
   ${bl(r)}
-  <div class="ft2"><span>Poder <b class="num">${fmt(r.total)}</b></span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
+  <div class="ft2"><span>Poder <b class="num">${fmt(r.total)}</b>${r.c?` + infundido ${fmt(r.c)}`:""}</span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
 ${(()=>{const w=last.rw,next=RW.find(t=>tres<t);return `<h3 class="group">Huecos de las alas</h3><div class="res" style="margin-top:10px"><div class="card"><h3>Alas · ${w.tiers*4}/16 huecos</h3>
  <div class="meta">Desbloqueados con ${fmt(tres)} de resonancia${next?` · siguientes 4 a ${fmt(next)} (faltan ${fmt(next-tres)})`:" · todos desbloqueados"}</div>
  <ul>${w.placed.map((g,i)=>`<li><span class="slot">A${i+1}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}${g.dup?" <small>(repetida: rango × 3)</small>":""}${g.on?"":" <small>(inactiva)</small>"}</span><span class="num">+${g.rres} res</span></li>`).join("")||`<li class="mute">${w.tiers?"No quedan gemas libres para las alas":"Necesitas 5.000 de resonancia para el primer hueco"}</li>`}</ul>
