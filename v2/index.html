@@ -104,7 +104,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 <div class="wrap sec" id="calcSec">
 <div class="sechead"><h2>Reparto de gemas</h2></div>
 <div class="calc">
-<p><b>Calcular reparto:</b> activa todas las principales y busca el máximo de bonus de despertar: cada gema requerida en su hueco suma su resonancia hasta los umbrales 20/40/60/160/260. Después maximiza la resonancia del resto de huecos.<br><b>Maximizar resonancia:</b> activa todas las principales y busca la resonancia total más alta, aunque se pierdan bonus; los bonus solo desempatan.<br>En los dos casos, si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
+<p><b>Calcular reparto:</b> activa todas las principales y busca el máximo de bonus de despertar: cada gema requerida en su hueco suma su resonancia hasta los umbrales 20/40/60/160/260. Con esos bonus, busca la resonancia total más alta, alas incluidas.<br><b>Maximizar resonancia:</b> activa todas las principales y busca la resonancia total más alta, aunque se pierdan bonus; los bonus solo desempatan.<br>En los dos casos parte de lo que llevas incrustado y mueve el menor número de gemas posible. Si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
 <label>Margen de seguridad<input id="margin" type="number" min="0" step="10" value="150" inputmode="numeric"></label>
 <label>Poder de gema libre<input id="pool" type="number" min="0" step="10" value="0" inputmode="numeric"></label>
 <button class="pri" id="bCalc">Calcular reparto</button>
@@ -379,52 +379,55 @@ function fillRewards(base,cand,fixed){const placed=[],seen={};let sum=0;
   let bi=0;if(!fixed){let bv=-1;pool.forEach((g,i)=>{const v=val(g);if(v>bv){bv=v;bi=i}})}
   const g=pool.splice(bi,1)[0],v=val(g);placed.push({...g,rres:v,dup:!!seen[g.name]&&g.on});seen[g.name]=1;sum+=v}
  return{placed,res:sum,tiers:RW.filter(t=>base+sum>=t).length,rest:pool}}
-function solve(margin,pool,mode,seed){
- // Resonance mode starts from the max-bonus layout, so it only trades bonuses for strictly more resonance.
- if(mode==="res"&&!seed){const b=solve(margin,pool,"bonus");const r=solve(margin,pool,"res",b.W);
-  const sc=x=>[Math.max(0,x.spend-x.avail)?0:1,x.tres,x.res.reduce((a,q)=>a+q.bonuses,0),-x.E,-x.spend];
-  const better=(x,y)=>{const a=sc(x),c=sc(y);for(let i=0;i<a.length;i++)if(a[i]!==c[i])return a[i]>c[i];return false};
-  return better(b,r)?{...b,mode:"res"}:r}
+function solve(margin,pool,mode){
  const mains=st.mains.map(mainInfo);
- const gems=st.inv.flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,q:g.stars===5?g.q||2:null,pct:pct(g.stars,g.rank,g.k),gives:gives(g.stars,g.rank,g.k),cost:need(g.stars,g.rank,g.k),res:sockRes(g.stars,g.q,g.rank),on:g.on,keep:!!g.keep})));
+ const gems=st.inv.flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,q:g.stars===5?g.q||2:null,pct:pct(g.stars,g.rank,g.k),gives:gives(g.stars,g.rank,g.k),cost:need(g.stars,g.rank,g.k),res:sockRes(g.stars,g.q,g.rank),on:g.on,keep:!!g.keep,at:g.at})));
  const n=mains.length,G=gems.length,X=-2,FREE=-1;
- // Per main: 1) awakening bonuses unlocked 2) bonus progress (resonance of exact required gems) 3) total awakening resonance 4) margin.
- const partOf=(i,mem)=>{const mi=mains[i];let t=0,ar=0;const best={};
-  for(const g of mem){const gm=gems[g];t+=gm.gives;ar+=gm.res;const key=gm.name+"|"+gm.stars;best[key]=Math.max(best[key]||0,gm.res)}
-  let prog=0;for(const o of mi.open)if(o.rec&&best[o.rec])prog+=best[o.rec];
+ // Cost weights, highest priority first. Both modes activate every main before anything else.
+ // bonus: awakening bonuses > total resonance (mains + embedded + wings). res: the same two, swapped.
+ // Ties: less power extracted and spent, then fewer gems moved from where they are now.
+ const W=mode==="res"?{res:1e7,bonus:2e5,guide:2e5}:{res:1e5,bonus:1e9,guide:2.5e7};
+ // reqAt[i][g]: awakening slot of main i that asks for gem g, or -1.
+ const reqAt=mains.map(m=>gems.map(g=>m.open.findIndex(o=>o.rec===g.name+"|"+g.stars)));
+ const partOf=(i,mem)=>{const mi=mains[i],rq=reqAt[i],b=[0,0,0,0,0];let t=0,ar=0,prog=0;
+  for(const g of mem){const gm=gems[g],j=rq[g];t+=gm.gives;ar+=gm.res;if(j>=0&&gm.res>b[j]){prog+=gm.res-b[j];b[j]=gm.res}}
   const nd=mi.need,inf=Math.max(0,nd-t);
   const mg=t>=nd?Math.max(0,nd+margin-t)*2:0;
-  if(mode==="res")return{inf,ar,c:-ar*1e6-bonusCount(prog)*1e4-Math.min(prog,260)*10+mg};
-  return{inf,ar,c:-bonusCount(prog)*1e8-Math.min(prog,260)*1e4-ar*10+mg}};
+  return{inf,ar,pr:Math.min(prog,260),c:-ar*W.res-bonusCount(prog)*W.bonus+mg}};
  const MR=mains.reduce((a,m)=>a+m.mres,0);
  let best=Infinity,bestW=null;const R=rng(1);
- const RUNS=seed?16:45;
+ // Half of the runs start from the current layout, so the result is never worse than it as long as it has enough power.
+ const start=(()=>{const c=mains.map(()=>({2:0,5:0}));return gems.map(g=>{const i=mains.findIndex(m=>m.name===g.at);return i>=0&&c[i][g.stars]<mains[i].cap[g.stars]?(c[i][g.stars]++,i):FREE})})();
+ const RUNS=24,ITERS=100000;
  if(n&&G)for(let run=0;run<RUNS;run++){
   const where=new Array(G).fill(FREE),mem=mains.map(()=>[]),used=mains.map(()=>({2:0,5:0}));
   const part=mains.map((_,i)=>partOf(i,[]));
-  let pSum=part.reduce((a,p)=>a+p.c,0),I=part.reduce((a,p)=>a+p.inf,0),A=0,E=0,AR=0;
-  // In resonance mode the gems left free go to the wing slots, so their resonance counts too.
-  const wingRes=()=>{if(mode!=="res")return 0;const fr=[];for(let g=0;g<G;g++)if(where[g]===FREE)fr.push(gems[g]);return fillRewards(MR+AR,fr).res};
-  // Global: activating every main comes first (never spend more power than is free or extracted); then extract little, spend little.
-  const total=()=>pSum-wingRes()*1e6+Math.max(0,A+I-pool-E)*1e10+E*2+(A+I);
+  let pSum=part.reduce((a,p)=>a+p.c,0),I=part.reduce((a,p)=>a+p.inf,0),A=0,E=0,AR=0,PR=0;
+  // Gems left free go to the wing slots, so their resonance counts too. Above the last tier it only depends on which gems are free.
+  let wr=0,dirty=true,moved=start.filter(d=>d!==FREE).length;
+  const wingRes=()=>{if(dirty||MR+AR<RW[3]){const fr=[];for(let g=0;g<G;g++)if(where[g]===FREE)fr.push(gems[g]);wr=fillRewards(MR+AR,fr).res;dirty=MR+AR<RW[3]}return wr};
+  const total=()=>pSum-wingRes()*W.res+Math.max(0,A+I-pool-E)*1e11+E*2+(A+I)+moved*20;
   const move=(g,d)=>{const s=where[g],gm=gems[g],k=gm.stars;
    if(s>=0){mem[s].splice(mem[s].indexOf(g),1);used[s][k]--;if(!gm.on)A-=gm.cost}else if(s===X)E-=gm.cost;
    if(d>=0){mem[d].push(g);used[d][k]++;if(!gm.on)A+=gm.cost}else if(d===X)E+=gm.cost;
-   where[g]=d;
-   for(const i of new Set([s,d]))if(i>=0){pSum-=part[i].c;I-=part[i].inf;AR-=part[i].ar;part[i]=partOf(i,mem[i]);pSum+=part[i].c;I+=part[i].inf;AR+=part[i].ar}};
+   if(s===FREE||d===FREE)dirty=true;
+   moved+=(d!==start[g])-(s!==start[g]);where[g]=d;
+   for(const i of [s,d])if(i>=0){pSum-=part[i].c;I-=part[i].inf;AR-=part[i].ar;PR-=part[i].pr;part[i]=partOf(i,mem[i]);pSum+=part[i].c;I+=part[i].inf;AR+=part[i].ar;PR+=part[i].pr}};
   const ok=(g,d)=>d===FREE||(d===X?gems[g].on&&!gems[g].keep:used[d][gems[g].stars]<mains[d].cap[gems[g].stars]);
-  if(seed&&run%2===0)seed.forEach((d,g)=>{if(d!==FREE)move(g,d)});
-  let temp=seed&&run%2===0?3e5:3e8,cur=total();
-  for(let it=0;it<100000;it++){
+  const warm=run%2===0;if(warm)start.forEach((d,g)=>{if(d!==FREE)move(g,d)});
+  const T0=warm?W.bonus/10+W.res*10:W.bonus+W.res*300,cool=Math.pow(1/T0,1/ITERS);
+  // Progress towards the next bonus only guides the first part of the search; it never decides the result.
+  let temp=T0,guide=W.guide,cur=total()-PR*guide;if(total()<best){best=total();bestW=where.slice()}
+  for(let it=0;it<ITERS;it++){
+   temp*=cool;if(it===ITERS*.6){guide=0;cur=total()}
    const a=Math.floor(R()*G),old=where[a];let undo;
    if(R()<.5){const d=Math.floor(R()*(n+2))-2;if(d===old||!ok(a,d))continue;undo=[[a,old]];move(a,d)}
    else{const b=Math.floor(R()*G),o2=where[b];if(gems[a].stars!==gems[b].stars||old===o2)continue;
     if((o2===X&&(!gems[a].on||gems[a].keep))||(old===X&&(!gems[b].on||gems[b].keep)))continue;
     undo=[[a,old],[b,o2]];move(a,FREE);move(b,old);move(a,o2)}
-   const next=total(),delta=next-cur;
+   const real=total(),next=real-PR*guide,delta=next-cur;
    if(delta>0&&R()>=Math.exp(-delta/temp)){for(const[g]of undo)move(g,FREE);for(const[g,d]of undo)move(g,d)}
-   else{cur=next;if(cur<best){best=cur;bestW=where.slice()}}
-   temp=Math.max(1,temp*.99972)}}
+   else{cur=next;if(real<best){best=real;bestW=where.slice()}}}}
  bestW=bestW||new Array(G).fill(FREE);
  const res=mains.map((m,i)=>{const list=layout(m,gems.filter((_,g)=>bestW[g]===i));
   const total=list.reduce((a,g)=>a+g.gives,0),ares=list.reduce((a,g)=>a+g.res,0),prog=list.filter(g=>g.req).reduce((a,g)=>a+g.res,0);
@@ -433,7 +436,7 @@ function solve(margin,pool,mode,seed){
  const extracted=pick(X),unused=pick(FREE),activate=res.flatMap(r=>r.list.filter(g=>!g.on).map(g=>({...g,main:r.name})));
  const E=extracted.reduce((a,g)=>a+g.cost,0),A=activate.reduce((a,g)=>a+g.cost,0),I=res.reduce((a,r)=>a+r.infuse,0);
  const eq=res.reduce((a,r)=>a+r.tres,0),rw=fillRewards(eq,unused);
- return{res,margin,pool,mode,W:bestW,extracted,unused:rw.rest,rw,activate,E,A,I,avail:pool+E,spend:A+I,eq,tres:eq+rw.res,at:snap()}}
+ return{res,margin,pool,mode,extracted,unused:rw.rest,rw,activate,E,A,I,avail:pool+E,spend:A+I,eq,tres:eq+rw.res,at:snap()}}
 
 function renderResult(){
  const el=$("result");if(!last){el.innerHTML="";return}
