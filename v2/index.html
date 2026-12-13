@@ -78,6 +78,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 .calc label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
 .calc input{width:110px}
 .calc .pri{min-width:180px}
+.mode{margin:14px 0 0;color:var(--gold);font-weight:700}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:4px 16px;margin:18px 0 12px}
 .sum b{display:block;font-size:26px;color:var(--gold);line-height:1.2}
 .sum span{font-size:14px;color:var(--mute)}
@@ -103,10 +104,11 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 <div class="wrap sec" id="calcSec">
 <div class="sechead"><h2>Reparto de gemas</h2></div>
 <div class="calc">
-<p>Activa todas las principales y busca el máximo de bonus de despertar: cada gema requerida en su hueco suma su resonancia hasta los umbrales 20/40/60/160/260. Después maximiza la resonancia del resto de huecos. Si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
+<p><b>Calcular reparto:</b> activa todas las principales y busca el máximo de bonus de despertar: cada gema requerida en su hueco suma su resonancia hasta los umbrales 20/40/60/160/260. Después maximiza la resonancia del resto de huecos.<br><b>Maximizar resonancia:</b> activa todas las principales y busca la resonancia total más alta, aunque se pierdan bonus; los bonus solo desempatan.<br>En los dos casos, si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
 <label>Margen de seguridad<input id="margin" type="number" min="0" step="10" value="150" inputmode="numeric"></label>
 <label>Poder de gema libre<input id="pool" type="number" min="0" step="10" value="0" inputmode="numeric"></label>
 <button class="pri" id="bCalc">Calcular reparto</button>
+<button class="pri" id="bRes">Maximizar resonancia</button>
 </div>
 <div id="result"></div>
 </div>
@@ -273,7 +275,7 @@ function renderStats(){
  const cur=currentRes(),fresh=last&&last.at===snap()&&last.res.length;
  const nw=fresh?last.tres:null,nb=fresh?last.res.reduce((a,r)=>a+r.bonuses,0):null;
  $("stats").innerHTML=`<div class="stat"><b class="num">${fmt(cur.tres)}</b><span>Resonancia actual · ${cur.bonuses} bonus${cur.rw?` · alas ${fmt(cur.rw)}`:""}${cur.placed?"":" (sin gemas incrustadas)"}</span></div>
- <div class="stat ${fresh&&nw<cur.tres?"warn":""}"><b class="num">${fresh?fmt(nw):"—"}</b><span>${fresh?`Resonancia tras el reparto · ${nw-cur.tres>=0?"+":""}${fmt(nw-cur.tres)} · ${nb} bonus${last.rw.res?` · alas ${fmt(last.rw.res)}`:""}`:"Resonancia tras el reparto: pulsa Calcular"}</span></div>
+ <div class="stat ${fresh&&nw<cur.tres?"warn":""}"><b class="num">${fresh?fmt(nw):"—"}</b><span>${fresh?`Resonancia tras el reparto · ${nw-cur.tres>=0?"+":""}${fmt(nw-cur.tres)} · ${nb} bonus${last.rw.res?` · alas ${fmt(last.rw.res)}`:""}`:"Resonancia tras el reparto: pulsa Calcular o Maximizar"}</span></div>
  <div class="stat"><b class="num">${st.mains.length}/8</b><span>Principales</span></div>
  <div class="stat"><b class="num">${fmt(nd)}</b><span>Poder para activarlas</span></div>
  <div class="stat ${gv<nd?"warn":""}"><b class="num">${fmt(gv)}</b><span>Poder en gemas activas${off?` · ${off} inactivas`:""}</span></div>
@@ -377,7 +379,12 @@ function fillRewards(base,cand,fixed){const placed=[],seen={};let sum=0;
   let bi=0;if(!fixed){let bv=-1;pool.forEach((g,i)=>{const v=val(g);if(v>bv){bv=v;bi=i}})}
   const g=pool.splice(bi,1)[0],v=val(g);placed.push({...g,rres:v,dup:!!seen[g.name]&&g.on});seen[g.name]=1;sum+=v}
  return{placed,res:sum,tiers:RW.filter(t=>base+sum>=t).length,rest:pool}}
-function solve(margin,pool){
+function solve(margin,pool,mode,seed){
+ // Resonance mode starts from the max-bonus layout, so it only trades bonuses for strictly more resonance.
+ if(mode==="res"&&!seed){const b=solve(margin,pool,"bonus");const r=solve(margin,pool,"res",b.W);
+  const sc=x=>[Math.max(0,x.spend-x.avail)?0:1,x.tres,x.res.reduce((a,q)=>a+q.bonuses,0),-x.E,-x.spend];
+  const better=(x,y)=>{const a=sc(x),c=sc(y);for(let i=0;i<a.length;i++)if(a[i]!==c[i])return a[i]>c[i];return false};
+  return better(b,r)?{...b,mode:"res"}:r}
  const mains=st.mains.map(mainInfo);
  const gems=st.inv.flatMap(g=>Array.from({length:g.qty},()=>({name:g.name,stars:g.stars,rank:g.rank,q:g.stars===5?g.q||2:null,pct:pct(g.stars,g.rank,g.k),gives:gives(g.stars,g.rank,g.k),cost:need(g.stars,g.rank,g.k),res:sockRes(g.stars,g.q,g.rank),on:g.on,keep:!!g.keep})));
  const n=mains.length,G=gems.length,X=-2,FREE=-1;
@@ -386,21 +393,28 @@ function solve(margin,pool){
   for(const g of mem){const gm=gems[g];t+=gm.gives;ar+=gm.res;const key=gm.name+"|"+gm.stars;best[key]=Math.max(best[key]||0,gm.res)}
   let prog=0;for(const o of mi.open)if(o.rec&&best[o.rec])prog+=best[o.rec];
   const nd=mi.need,inf=Math.max(0,nd-t);
-  return{inf,c:-bonusCount(prog)*1e8-Math.min(prog,260)*1e4-ar*10+(t>=nd?Math.max(0,nd+margin-t)*2:0)}};
+  const mg=t>=nd?Math.max(0,nd+margin-t)*2:0;
+  if(mode==="res")return{inf,ar,c:-ar*1e6-bonusCount(prog)*1e4-Math.min(prog,260)*10+mg};
+  return{inf,ar,c:-bonusCount(prog)*1e8-Math.min(prog,260)*1e4-ar*10+mg}};
+ const MR=mains.reduce((a,m)=>a+m.mres,0);
  let best=Infinity,bestW=null;const R=rng(1);
- if(n&&G)for(let run=0;run<45;run++){
+ const RUNS=seed?16:45;
+ if(n&&G)for(let run=0;run<RUNS;run++){
   const where=new Array(G).fill(FREE),mem=mains.map(()=>[]),used=mains.map(()=>({2:0,5:0}));
   const part=mains.map((_,i)=>partOf(i,[]));
-  let pSum=part.reduce((a,p)=>a+p.c,0),I=part.reduce((a,p)=>a+p.inf,0),A=0,E=0;
+  let pSum=part.reduce((a,p)=>a+p.c,0),I=part.reduce((a,p)=>a+p.inf,0),A=0,E=0,AR=0;
+  // In resonance mode the gems left free go to the wing slots, so their resonance counts too.
+  const wingRes=()=>{if(mode!=="res")return 0;const fr=[];for(let g=0;g<G;g++)if(where[g]===FREE)fr.push(gems[g]);return fillRewards(MR+AR,fr).res};
   // Global: activating every main comes first (never spend more power than is free or extracted); then extract little, spend little.
-  const total=()=>pSum+Math.max(0,A+I-pool-E)*1e10+E*2+(A+I);
+  const total=()=>pSum-wingRes()*1e6+Math.max(0,A+I-pool-E)*1e10+E*2+(A+I);
   const move=(g,d)=>{const s=where[g],gm=gems[g],k=gm.stars;
    if(s>=0){mem[s].splice(mem[s].indexOf(g),1);used[s][k]--;if(!gm.on)A-=gm.cost}else if(s===X)E-=gm.cost;
    if(d>=0){mem[d].push(g);used[d][k]++;if(!gm.on)A+=gm.cost}else if(d===X)E+=gm.cost;
    where[g]=d;
-   for(const i of new Set([s,d]))if(i>=0){pSum-=part[i].c;I-=part[i].inf;part[i]=partOf(i,mem[i]);pSum+=part[i].c;I+=part[i].inf}};
+   for(const i of new Set([s,d]))if(i>=0){pSum-=part[i].c;I-=part[i].inf;AR-=part[i].ar;part[i]=partOf(i,mem[i]);pSum+=part[i].c;I+=part[i].inf;AR+=part[i].ar}};
   const ok=(g,d)=>d===FREE||(d===X?gems[g].on&&!gems[g].keep:used[d][gems[g].stars]<mains[d].cap[gems[g].stars]);
-  let temp=3e8,cur=total();
+  if(seed&&run%2===0)seed.forEach((d,g)=>{if(d!==FREE)move(g,d)});
+  let temp=seed&&run%2===0?3e5:3e8,cur=total();
   for(let it=0;it<100000;it++){
    const a=Math.floor(R()*G),old=where[a];let undo;
    if(R()<.5){const d=Math.floor(R()*(n+2))-2;if(d===old||!ok(a,d))continue;undo=[[a,old]];move(a,d)}
@@ -419,7 +433,7 @@ function solve(margin,pool){
  const extracted=pick(X),unused=pick(FREE),activate=res.flatMap(r=>r.list.filter(g=>!g.on).map(g=>({...g,main:r.name})));
  const E=extracted.reduce((a,g)=>a+g.cost,0),A=activate.reduce((a,g)=>a+g.cost,0),I=res.reduce((a,r)=>a+r.infuse,0);
  const eq=res.reduce((a,r)=>a+r.tres,0),rw=fillRewards(eq,unused);
- return{res,margin,pool,extracted,unused:rw.rest,rw,activate,E,A,I,avail:pool+E,spend:A+I,eq,tres:eq+rw.res,at:snap()}}
+ return{res,margin,pool,mode,W:bestW,extracted,unused:rw.rest,rw,activate,E,A,I,avail:pool+E,spend:A+I,eq,tres:eq+rw.res,at:snap()}}
 
 function renderResult(){
  const el=$("result");if(!last){el.innerHTML="";return}
@@ -431,7 +445,7 @@ function renderResult(){
  const step=(t,list,val,extra)=>list.length?`<div class="card"><h3>${t}</h3><ul>${list.map(g=>`<li>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}${extra?extra(g):""}</span><span class="num">${fmt(val(g))}</span></li>`).join("")}</ul></div>`:"";
  const bl=r=>{const next=BT.find(t=>r.prog<t);const ids=r.bon;
   return `<div class="bon"><b>Bonus ${r.bonuses}/5</b> · progreso ${r.prog}${next?` / ${next}`:""}</div>${ids.length?`<ul class="bl">${BT.map((t,j)=>`<li class="${r.prog>=t?"on":""}"><span>${t}</span>${esc(bdesc(ids[j]))}</li>`).join("")}</ul>`:""}`};
- el.innerHTML=`${last.at!==snap()?`<p class="stale">Has cambiado datos después de calcular. Pulsa otra vez «Calcular reparto».</p>`:""}
+ el.innerHTML=`<p class="mode">${last.mode==="res"?"Reparto para la resonancia máxima":"Reparto para el máximo de bonus de despertar"}</p>${last.at!==snap()?`<p class="stale">Has cambiado datos después de calcular. Pulsa otra vez «${last.mode==="res"?"Maximizar resonancia":"Calcular reparto"}».</p>`:""}
  <div class="sum"><div class="${act===res.length?"good":"bad"}"><b class="num">${act}/${res.length}</b><span>Principales activadas</span></div>
  <div class="good"><b class="num">${bn}</b><span>Bonus de despertar activos</span></div>
  <div><b class="num">${fmt(tres)}</b><span>Resonancia total · equipo ${fmt(last.eq)} + alas ${fmt(last.rw.res)}</span></div>
@@ -488,7 +502,7 @@ async function shareCanvas(){
  x.textBaseline="alphabetic";x.fillStyle=C.ember;x.font=F(700,42,1);x.fillText("Planificador de gemas v2",P,70);
  const d=new Date();x.fillStyle=C.mute;x.font=F(400,24);
  const def=Math.max(0,spend-avail);
- x.fillText(fit(`${d.toLocaleDateString("es-ES")} · ${def?`faltan ${fmt(def)} de poder`:`${res.length}/${res.length} activadas`} · ${res.reduce((a,r)=>a+r.bonuses,0)} bonus · resonancia ${fmt(last.tres)} · infundir ${fmt(I)}${E?` · extraer ${fmt(E)}`:""}`,W-2*P),P,112);
+ x.fillText(fit(`${d.toLocaleDateString("es-ES")} · ${last.mode==="res"?"máx. resonancia":"máx. bonus"} · ${def?`faltan ${fmt(def)} de poder`:`${res.length}/${res.length} activadas`} · ${res.reduce((a,r)=>a+r.bonuses,0)} bonus · resonancia ${fmt(last.tres)} · infundir ${fmt(I)}${E?` · extraer ${fmt(E)}`:""}`,W-2*P),P,112);
  let y=TOP;
  if(preLines.length){rr(P,y,W-2*P,preH-12,14,C.panel,C.line);let yy=y+40;for(const[h,l]of preLines){x.fillStyle=C.gold;x.font=F(700,22);x.fillText(h,P+16,yy);yy+=32;x.fillStyle=C.ink;x.font=F(400,22);for(const t of l){x.fillText(t,P+16,yy);yy+=30}yy+=4}y+=preH}
  res.forEach((r,i)=>{const X=P+(i%2)*(CW+GAP),Y=y+rows.slice(0,Math.floor(i/2)).reduce((a,h)=>a+h+GAP,0),h=cardH(r);
@@ -551,8 +565,10 @@ $("aQual").addEventListener("change",()=>{adding.q=+$("aQual").value;addVal()});
 $("aCancel").onclick=()=>$("aDlg").close();
 $("aOk").onclick=()=>{const a=adding;lastAdd[a.stars]={rank:a.rank,q:a.q};st.inv.push({id:uid++,name:a.name,stars:a.stars,rank:a.rank,k:a.k,qty:a.qty,on:a.on,keep:a.keep,...(a.stars===5?{q:a.q}:{})});$("aDlg").close();render();
  const row=document.querySelector(`[data-del="${uid-1}"]`);if(row){const r=row.closest(".row");r.classList.add("flash");setTimeout(()=>r.classList.remove("flash"),1600)}};
-$("bCalc").onclick=()=>{const b=$("bCalc");b.disabled=true;b.textContent="Calculando…";
- setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool);renderResult();renderStats();b.disabled=false;b.textContent="Calcular reparto";$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
+const runCalc=(id,mode,label)=>()=>{const b=$(id),o=[$("bCalc"),$("bRes")];o.forEach(x=>x.disabled=true);b.textContent="Calculando…";
+ setTimeout(()=>{last=solve(Math.max(0,parseInt($("margin").value)||0),st.pool,mode);renderResult();renderStats();o.forEach(x=>x.disabled=false);b.textContent=label;$("result").scrollIntoView({behavior:"smooth",block:"start"})},30)};
+$("bCalc").onclick=runCalc("bCalc","bonus","Calcular reparto");
+$("bRes").onclick=runCalc("bRes","res","Maximizar resonancia");
 render();
 }
 </script>
