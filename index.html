@@ -107,6 +107,7 @@ label.sm{font-size:13px;color:var(--mute);display:grid;gap:2px}
 <p><b>Calcular reparto:</b> activa todas las principales y busca el máximo de bonus de despertar: cada gema requerida en su hueco suma su resonancia hasta los umbrales 20/40/60/160/260. Con esos bonus, busca la resonancia total más alta, alas incluidas.<br><b>Maximizar resonancia:</b> activa todas las principales y busca la resonancia total más alta, aunque se pierdan bonus; los bonus solo desempatan.<br>En los dos casos parte de lo que llevas incrustado y mueve el menor número de gemas posible. Si hace falta, sugiere qué gemas activas vaciar (salvo las marcadas como «Conservar») para infundir lo que falte.</p>
 <label>Margen de seguridad<input id="margin" type="number" min="0" step="10" value="150" inputmode="numeric"></label>
 <label>Poder de gema libre<input id="pool" type="number" min="0" step="10" value="0" inputmode="numeric"></label>
+<label title="Una carta de alas desbloqueada no se pierde aunque la resonancia baje después">Cartas de alas ya ganadas<select id="cards"><option value="0">Según la resonancia</option><option value="1">1 (llegaste a 5.000)</option><option value="2">2 (llegaste a 6.000)</option><option value="3">3 (llegaste a 7.000)</option><option value="4">4 (llegaste a 8.000)</option></select></label>
 <button class="pri" id="bCalc">Calcular reparto</button>
 <button class="pri" id="bRes">Maximizar resonancia</button>
 </div>
@@ -340,6 +341,7 @@ document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
  else if(d.ik!==undefined)find(d.ik).k=+t.value;
  else return;render()});
 $("qMain").addEventListener("input",renderCatMain);
+$("cards").value=st.cards||0;$("cards").addEventListener("change",()=>{st.cards=parseInt($("cards").value)||0;save();renderStats();renderResult()});
 $("pool").value=st.pool;$("pool").addEventListener("change",()=>{st.pool=Math.max(0,parseInt($("pool").value)||0);save();renderResult()});$("qInv").addEventListener("input",renderCatInv);
 const setTab=s=>{tab=s;$("t5").setAttribute("aria-pressed",s===5);$("t2").setAttribute("aria-pressed",s===2);renderCatInv()};
 const setLang=l=>{lang=l;try{localStorage.setItem("gemplanner.lang",l)}catch(e){}$("lES").setAttribute("aria-pressed",l==="es");$("lEN").setAttribute("aria-pressed",l==="en");render()};
@@ -349,7 +351,7 @@ $("bNew").onclick=()=>{const n=$("newName").value.trim(),s=+$("newStars").value;
 $("bClear").onclick=()=>{st={mains:[],inv:[],custom:st.custom,pool:0};$("pool").value=0;render()};
 
 function exportJSON(){return JSON.stringify({main_gems:st.mains.map(m=>({name:m.name,stars:5,quality:`${m.q}-of-5`,rank:m.rank,percent:pct(5,m.rank,m.k),gem_power_consumed:m.c||0,resonance:mainRes(m.q,m.rank,m.k),gem_power_to_activate:need(5,m.rank,m.k),awakening_gems:(AW[m.name]||[]).map(([n,s])=>({name:n,stars:s}))})),
- active_gems:st.inv.map(g=>({name:g.name,stars:g.stars,...(g.stars===5?{quality:`${g.q||2}-of-5`}:{}),rank:g.rank,percent:pct(g.stars,g.rank,g.k),quantity:g.qty,embedded_in:g.at||"",active:g.on,keep_power:!!g.keep,gem_power:gives(g.stars,g.rank,g.k)})),free_gem_power:st.pool},null,2)}
+ active_gems:st.inv.map(g=>({name:g.name,stars:g.stars,...(g.stars===5?{quality:`${g.q||2}-of-5`}:{}),rank:g.rank,percent:pct(g.stars,g.rank,g.k),quantity:g.qty,embedded_in:g.at||"",active:g.on,keep_power:!!g.keep,gem_power:gives(g.stars,g.rank,g.k)})),free_gem_power:st.pool,wing_cards_unlocked:st.cards||0},null,2)}
 let mode="";
 const parseQ=v=>{const n=parseInt(String(v||"2"));return n>=2&&n<=5?n:2};
 function open(m){mode=m;$("msg").textContent="";$("dTitle").textContent=m==="exp"?"Exportar inventario":"Importar inventario";
@@ -361,9 +363,9 @@ $("dLoad").onclick=()=>{try{const d=JSON.parse($("dText").value);const ok=r=>Num
  const mains=(d.main_gems||[]).filter(m=>m&&m.name&&ok(m.rank)).slice(0,8).map(m=>({name:String(m.name),rank:m.rank,q:parseQ(m.quality),k:kFromPct(5,m.rank,+m.percent||0),c:Math.max(0,parseInt(m.gem_power_consumed)||0)}));
  const inv=(d.active_gems||[]).filter(g=>g&&g.name&&ok(g.rank)&&(g.stars===2||g.stars===5)).map(g=>({id:uid++,name:String(g.name),stars:g.stars,rank:g.rank,k:kFromPct(g.stars,g.rank,+g.percent||0),qty:Math.max(1,parseInt(g.quantity)||1),at:String(g.embedded_in||""),on:g.active!==false,keep:g.keep_power===true,...(g.stars===5?{q:parseQ(g.quality)}:{})}));
  [...mains.map(m=>[m.name,5]),...inv.map(g=>[g.name,g.stars])].forEach(([n,s])=>{if(!all(s).includes(n))st.custom[s].push(n)});
- st.mains=mains;st.inv=inv;st.pool=Math.max(0,parseInt(d.free_gem_power)||0);$("pool").value=st.pool;render();$("dlg").close()}catch(e){$("msg").style.color="var(--blood)";$("msg").textContent="El JSON no es válido"}};
+ st.mains=mains;st.inv=inv;st.pool=Math.max(0,parseInt(d.free_gem_power)||0);$("pool").value=st.pool;st.cards=Math.min(4,Math.max(0,parseInt(d.wing_cards_unlocked)||0));$("cards").value=st.cards;render();$("dlg").close()}catch(e){$("msg").style.color="var(--blood)";$("msg").textContent="El JSON no es válido"}};
 let last=null;
-const snap=()=>JSON.stringify([st.mains,st.inv,st.pool]);
+const snap=()=>JSON.stringify([st.mains,st.inv,st.pool,st.cards||0]);
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const UNL=[3,4,5,6,7];
 const mainInfo=m=>{const rec=AW[m.name]||[];const open=[0,1,2,3,4].filter(j=>m.rank>=UNL[j]).map(j=>({slot:j+1,stars:j<3?2:5,rec:rec[j]?rec[j][0]+"|"+rec[j][1]:null}));
@@ -380,7 +382,7 @@ const RW=[5000,6000,7000,8000],ALAS="__alas",CUM="__cumulo";
 // and has 4 regular slots + 2 star-cluster slots. Inactive gems and repeated copies give 30% (rank x 3 for 5★, rank x 0.6 for 2★).
 // A star-cluster slot gives half of what the gem would give in a regular slot, rounded down.
 function fillRewards(base,cand,fixed,cluster){const placed=[],seen={};let sum=0;
- const tiers=RW.filter(t=>base>=t).length;
+ const tiers=Math.max(RW.filter(t=>base>=t).length,Math.min(4,st.cards||0));
  const val=g=>!g.on||seen[g.name]?Math.max(1,Math.round(.3*(g.stars===5?10:2)*g.rank)):g.res;
  const pool=[...cand],cl=fixed?[...(cluster||[])]:pool;
  const take=(src,n,kind)=>{let k=0;while(k<n&&src.length){let bi=0;if(!fixed){let bv=-1;src.forEach((g,i)=>{const v=val(g);if(v>bv){bv=v;bi=i}})}
@@ -480,8 +482,8 @@ function renderResult(){
   <ul>${r.list.map(g=>`<li><span class="slot">${g.slot?`H${g.slot}`:"–"}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}</span>${g.req?`<span class="tag">Requerida</span>`:""}${g.on?"":`<span class="tag" style="background:var(--gold)">Activar</span>`}<span class="num">${fmt(g.gives)}<small class="rs">+${g.res} res</small></span></li>`).join("")||`<li class="mute">Ninguna gema incrustada</li>`}</ul>
   ${bl(r)}
   <div class="ft2"><span>Poder <b class="num">${fmt(r.total)}</b>${r.c?` + infundido ${fmt(r.c)}`:""}</span><span>${r.infuse?`Infundir <b class="num" style="color:var(--gold)">${fmt(r.infuse)}</b>`:`Margen <b class="num" style="color:${mg<margin?"var(--gold)":"var(--ok)"}">+${fmt(mg)}</b>`}</span></div></div>`}).join("")}</div>
-${(()=>{const w=last.rw,eqr=last.eq,next=RW.find(t=>eqr<t);let na=0,nc=0;return `<h3 class="group">Huecos de las alas</h3><div class="res" style="margin-top:10px"><div class="card"><h3>Alas · ${w.tiers*4}/16 huecos · ${w.tiers*2}/8 cúmulos</h3>
- <div class="meta">${w.tiers} de 4 cartas desbloqueadas con ${fmt(eqr)} de resonancia del equipo (las alas no cuentan)${next?` · la siguiente a ${fmt(next)} (faltan ${fmt(next-eqr)})`:" · todas desbloqueadas"}. Cada carta: 4 huecos + 2 cúmulos estelares (mitad de resonancia).</div>
+${(()=>{const w=last.rw,eqr=last.eq,next=RW[w.tiers];let na=0,nc=0;return `<h3 class="group">Huecos de las alas</h3><div class="res" style="margin-top:10px"><div class="card"><h3>Alas · ${w.tiers*4}/16 huecos · ${w.tiers*2}/8 cúmulos</h3>
+ <div class="meta">${w.tiers} de 4 cartas desbloqueadas${(st.cards||0)>RW.filter(t=>eqr>=t).length?` (${st.cards} ya ganadas antes; con la resonancia actual del equipo, ${fmt(eqr)}, serían ${RW.filter(t=>eqr>=t).length})`:` con ${fmt(eqr)} de resonancia del equipo (las alas no cuentan)`}${next?` · la siguiente a ${fmt(next)} (faltan ${fmt(next-eqr)})`:" · todas desbloqueadas"}. Cada carta: 4 huecos + 2 cúmulos estelares (mitad de resonancia).</div>
  <ul>${w.placed.map(g=>`<li><span class="slot">${g.kind==="C"?"C"+(++nc):"A"+(++na)}</span>${icon(g.name,g.stars,22)}<span class="n">${gl(g)}${g.kind==="C"?" <small>(cúmulo: mitad)</small>":""}${g.dup?" <small>(repetida: 30%)</small>":""}${g.on?"":" <small>(inactiva: 30%)</small>"}</span><span class="num">+${g.rres} res</span></li>`).join("")||`<li class="mute">${w.tiers?"No quedan gemas libres para las alas":"Necesitas 5.000 de resonancia en el equipo para la primera carta"}</li>`}</ul>
  <div class="ft2"><span>Resonancia de las alas</span><span><b class="num">+${fmt(w.res)}</b></span></div></div></div>`})()}
  <p class="unused">${unused.length?`Sin usar: ${unused.map(g=>`${esc(N(g.name))} ${g.stars}★${g.stars===5?` ${g.q}/5`:""} r${g.rank}${g.on?"":" (inactiva)"}`).join(", ")}.`:"Has usado todas las gemas."}</p>`}
